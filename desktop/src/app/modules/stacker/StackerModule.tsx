@@ -1,3 +1,4 @@
+import { reportOutcome, stackerOutcome } from "../hollow/outcome";
 import { Button, SwitchControl, Disclosure, DisclosureBody, DisclosureTitle, Input, Select, Slider } from "../../components/ui/Controls";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { StackerEngine, type LastClearEvent, type Snapshot } from "./engine";
@@ -751,6 +752,7 @@ export function StackerModule() {
       const isRunFinished = snap.isGameOver || (mode === "sprint" && snap.lines >= 40);
       if (!runSavedRef.current && isRunFinished) {
         runSavedRef.current = true;
+        reportOutcome(stackerOutcome(mode,snap.lines));
         setRunHistory((current) => [
           {
             at: Date.now(),
@@ -1146,7 +1148,7 @@ export function StackerModule() {
       </aside>
       <div className="stacker-center">
         <div className="stacker-clock"><span>{mode === "sprint" ? "40 line sprint" : "Endless"}</span><strong>{formatMs(mode === "sprint" ? sprintElapsedMs : runElapsedMs)}</strong></div>
-        <div data-hollow-watch={!settingsOpen && (countdownStep!==null || (!state.isPaused && !state.isGameOver)) || undefined} className={`stacker-board-frame ${countdownStep !== null ? "stacker-countdown-board" : ""}`} style={{ background: BOARD_BACKGROUNDS[boardBackground] }}>
+        <div data-hollow-watch={!settingsOpen && (countdownStep!==null || (!state.isPaused && !state.isGameOver && !doneSprint)) || undefined} className={`stacker-board-frame ${countdownStep !== null ? "stacker-countdown-board" : ""}`} style={{ background: BOARD_BACKGROUNDS[boardBackground] }}>
           <div ref={boardRef} tabIndex={0} className="stacker-board" role="img" aria-label="Stacker playfield" style={{ transform: `translate(${shakeX}px, ${shakeY}px)` }}>
             {grid.flatMap((row, y) => row.map((cell, x) => {
               const tone = pieceShade(cell === 8 ? state.activePiece.id : cell, piecePalette);

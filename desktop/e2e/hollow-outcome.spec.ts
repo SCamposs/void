@@ -31,3 +31,18 @@ test("a witnessed personal best earns a brief hop",async({page})=>{
   await expect(canvas).toHaveAttribute("data-state","record");
   await expect(canvas).not.toHaveAttribute("data-state","record");
 });
+
+test("a witnessed Stacker top-out gets a nod",async({page})=>{
+  await page.clock.install();
+  const canvas=await open(page,"Stacker");
+  await page.locator(".stacker-shell").getByRole("button",{name:"Start",exact:true}).click();
+  await expect(canvas).toHaveAttribute("data-state","watch",{timeout:10000});
+  await page.clock.fastForward(2300);
+  await page.evaluate(()=>{
+    for(let i=0;i<20;i++)
+      window.dispatchEvent(new KeyboardEvent("keydown",{code:"Space",key:" ",bubbles:true}));
+  });
+  await expect(page.locator(".stacker-state-overlay")).toContainText("Game over");
+  await expect(canvas).toHaveAttribute("data-state","game-over");
+  await expect(canvas).not.toHaveAttribute("data-state","game-over");
+});

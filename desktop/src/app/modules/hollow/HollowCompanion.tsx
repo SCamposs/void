@@ -123,7 +123,8 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
     window.addEventListener("void:hollow-outcome",e=>{
       const result=(e as CustomEvent<Outcome>).detail;
       if(!watching || outcome || canvas.dataset.state!=="watch" || document.hidden || !document.hasFocus()) return;
-      if(page==="typing" && result==="record"){
+      if((page==="typing" && result==="record") ||
+        (page==="stacker" && (result==="clear" || result==="game-over"))){
         outcome={result,time:0};
         spectator.cancel();
       }
