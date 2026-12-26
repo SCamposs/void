@@ -393,19 +393,44 @@ function perimeter(width,height,dock,size,ledges=[]) {
   })
   // Each measured divider has a landing and a sheltered seat. The eclipse
   // keeps the crossing invisible when content separates two safe surfaces.
-  const seats=new Set()
-  for(const {left,right,y,id} of ledges) {
+  const seats=new Set(), landings=[]
+  function jump(a,b) {
+    // Constant vertical acceleration, with the apex just over the higher ledge.
+    const apex=Math.min(a.y,b.y)-size*.38
+    const g=size*32
+    const rise=Math.sqrt(2*(a.y-apex)/g)
+    const duration=rise+Math.sqrt(2*(b.y-apex)/g)
+    const sign=Math.sign(b.x-a.x) || 1
+    const flight=t=>t<=0 ? a : t>=duration ? b : ({x:a.x+(b.x-a.x)*t/duration,y:apex+g*(t-rise)**2/2,
+      angle:0,turn:0,air:Math.sin(Math.PI*t/duration),label:'jump'})
+    return {duration,sign,flight}
+  }
+  for(const {left,right,y,id,launch,column} of ledges) {
     const start=links.length, end=start+1
     const onLine=x=>({x,y,angle:0,air:0,turn:0,label:id})
     const base=sample(stops[0])
     const crossing=t=>({...(t<.4 ? base : onLine(left)),opacity:Math.abs(1-t/.4)})
+    const run=Math.abs(left-dock)/speed
+    const sign=launch ? Math.sign(left-dock)||1 : 1
+    const hop=jump({...base,x:left},onLine(left))
+    const travel=launch ? run+hop.duration : .8
+    const flight=launch ? t=>t<run ? {...base,x:dock+sign*t*speed} : hop.flight(t-run) : crossing
     const duration=(right-left)/speed
     stops.push(left,right)
     seats.add(end)
-    links[0].splice(1,0,{to:start,duration:.8,sign:1,sample:crossing})
-    links.push([{to:0,duration:.8,sign:-1,sample:t=>crossing(.8-t)},
+    links[0].splice(1,0,{to:start,duration:travel,sign,sample:flight})
+    links.push([{to:0,duration:travel,sign:-sign,sample:t=>flight(travel-t)},
       {to:end,duration,sign:1,sample:t=>onLine(left+t*speed)}],
       [{to:start,duration,sign:-1,sample:t=>onLine(right-t*speed)}])
+    if(column!==undefined){
+      for(const other of landings){
+        if(other.column!==column || Math.abs(other.y-y)>size*4 || Math.abs(right-other.x)>size*.2) continue
+        const hop=jump(other,onLine(right))
+        links[other.node].push({to:end,duration:hop.duration,sign:hop.sign,sample:hop.flight})
+        links[end].push({to:other.node,duration:hop.duration,sign:-hop.sign,sample:t=>hop.flight(hop.duration-t)})
+      }
+      landings.push({node:end,column,x:right,y})
+    }
   }
   return {stops,links,point:sample(stops[0]),sheltered:i=>i===0||i===5||seats.has(i),
     seat:i=>seats.has(i),through:i=>i>=6 && !seats.has(i),

@@ -116,3 +116,15 @@ for (const [name,selector,pattern] of [
     expect(box.x+box.width).toBeLessThan(line.x+line.width);
   });
 }
+
+test("Hollow can jump from the floor to Orbit and on to Library",async ({page})=>{
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.addInitScript(()=>{Math.random=()=>.35;});
+  await page.goto("/");
+  await page.getByRole("button",{name:"Skip Intro"}).click();
+  const canvas=page.locator(".void-hollow");
+  await expect(canvas).toHaveAttribute("data-surface","jump",{timeout:8500});
+  await expect(canvas).toHaveAttribute("data-surface","home-3");
+  await expect(canvas).toHaveAttribute("data-state","idle");
+  await expect(canvas).toHaveAttribute("data-surface","home-1",{timeout:10500});
+});
