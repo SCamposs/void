@@ -1146,7 +1146,7 @@ export function StackerModule() {
       </aside>
       <div className="stacker-center">
         <div className="stacker-clock"><span>{mode === "sprint" ? "40 line sprint" : "Endless"}</span><strong>{formatMs(mode === "sprint" ? sprintElapsedMs : runElapsedMs)}</strong></div>
-        <div className={`stacker-board-frame ${countdownStep !== null ? "stacker-countdown-board" : ""}`} style={{ background: BOARD_BACKGROUNDS[boardBackground] }}>
+        <div data-hollow-watch={!settingsOpen && (countdownStep!==null || (!state.isPaused && !state.isGameOver)) || undefined} className={`stacker-board-frame ${countdownStep !== null ? "stacker-countdown-board" : ""}`} style={{ background: BOARD_BACKGROUNDS[boardBackground] }}>
           <div ref={boardRef} tabIndex={0} className="stacker-board" role="img" aria-label="Stacker playfield" style={{ transform: `translate(${shakeX}px, ${shakeY}px)` }}>
             {grid.flatMap((row, y) => row.map((cell, x) => {
               const tone = pieceShade(cell === 8 ? state.activePiece.id : cell, piecePalette);

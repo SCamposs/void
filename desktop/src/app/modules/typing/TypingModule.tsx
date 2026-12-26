@@ -179,7 +179,7 @@ export function TypingModule() {
           inputRef.current?.focus();
         }}>{sound ? <Volume2 size={17} /> : <VolumeX size={17} />}</Button>
       </header>
-      {!run.finished ? <div className="typing-stage">
+      {!run.finished ? <div className="typing-stage" data-hollow-watch={active || undefined}>
         <div className="typing-live" aria-label="Progresso do teste">
           <span className="typing-timer" role="timer" aria-label="Tempo restante">{String(Math.floor(Math.ceil(duration - elapsed) / 60)).padStart(2, "0")}:{String(Math.ceil(duration - elapsed) % 60).padStart(2, "0")}</span>
           <span>{computeLiveWpm(score, Math.max(1, elapsed)).toFixed(0)} <span className="typing-unit">{speedLabel}</span></span>

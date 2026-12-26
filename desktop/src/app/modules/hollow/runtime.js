@@ -127,8 +127,8 @@ const Hollow = (() => {
     for(let i=pad; i<size+pad; i++) {
       const x = (i-pad+.5)*px-16
       const dx = x-cx
-      const eyeY = (3.5+3.6*(walk?.lookY||0)-3.7*gaze-.45*p+.24*blink+dx*(Math.abs(angle-.26*gaze)<.03 ? 0 : sin)+.65*drowsy-.65*reply)/cos
-      const eyeX = Math.abs(dx*cos+eyeY*sin-.5*p-(walk ? 2.35*(1-walk.focus)+1.45*gaze+3.25*(walk.lookX||0) : 0))
+      const eyeY = (3.5+3.6*(pose.watch?.y ?? walk?.lookY ?? 0)-3.7*gaze-.45*p+.24*blink+dx*(Math.abs(angle-.26*gaze)<.03 ? 0 : sin)+.65*drowsy-.65*reply)/cos
+      const eyeX = Math.abs(dx*cos+eyeY*sin-.5*p-(walk ? 2.35*(1-walk.focus)+1.45*gaze+3.25*(pose.watch?.x ?? walk.lookX ?? 0) : 3.25*(pose.watch?.x||0)))
       const curve = (.82*sleep+.28*drowsy)*Math.max(0,1-Math.abs(eyeX-3.35)/1.65)
       const row = pad+Math.floor((cy+eyeY+curve)*scale)
       for(let j=0;j<size+pad;j++) {

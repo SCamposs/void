@@ -8,6 +8,7 @@ import { follow, type Position } from "./follow";
 import { landing } from "./landing";
 import { createTemperament } from "./mood";
 import { createInitiative, invitePose } from "./initiative";
+import { createSpectator } from "./spectator";
 import { interaction } from "./interaction";
 import "./hollow.css";
 
@@ -78,6 +79,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
   initiative:ReturnType<typeof createInitiative>; invitations:boolean; followEnabled:boolean; page:ModuleId; route:Route; composer:boolean; tone:Tone; covered:boolean; reduced:boolean; activity:Activity;
 }) {
   const ref=useRef<HTMLCanvasElement>(null);
+  const [spectator]=useState(createSpectator);
   const [memory]=useState(createTemperament);
   const hit=useRef<HTMLButtonElement>(null);
   const lastDraw=useRef<(Position & {page:ModuleId; travelling:boolean}) | null>(null);
@@ -97,7 +99,9 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
     const root=canvas.closest(".void-app")!;
     let bounds:Bounds|null=null, agent:ReturnType<typeof Wander.create>|undefined;
     let frame=0, last=0, clock=0, quiet=0, writing=0, reaction=0, previous=event.current;
+    let stage:DOMRect|undefined, watching=false;
     const actions=interaction(target,reduced,memory,()=>{
+      spectator.cancel();
       const invited=initiative.accept();
       if(!roaming) quiet=0;
       if(agent && ["sleep","drowsy"].includes(agent.view().phase)){
@@ -121,7 +125,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
     const invalidate=()=>{dirty=true;};
     const resize=new ResizeObserver(invalidate);
     const observer=new MutationObserver(invalidate);
-    observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["inert","open"]});
+    observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["inert","open","data-hollow-watch"]});
     let ledges: ReturnType<typeof dividers> = [];
     let riding: {id:string;y:number}|undefined;
     function retire(){
@@ -143,6 +147,10 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       }
       hidden=Boolean(document.querySelector('[role="dialog"],[role="alertdialog"],[role="listbox"],.void-dialog-backdrop,:fullscreen'));
       const box=locate(root,route,composer,page);
+      stage=route==="side" && invitations && box?.size===32 ?
+        root.querySelector("[data-hollow-watch]")?.getBoundingClientRect() : undefined;
+      if(!stage) spectator.reset();
+      if(hidden) spectator.cancel();
       const next = box && route==="main" ? dividers(root,box) : [];
       const changed = JSON.stringify(next)!==JSON.stringify(ledges);
       if(changed || box?.left!==bounds?.left || box?.top!==bounds?.top || box?.height!==bounds?.height || box?.width!==bounds?.width) actions.layoutChanged();
@@ -167,7 +175,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       if(!dirty && last && now-last<(reduced?100:32)) return;
       const seconds=last ? Math.min(.1,(now-last)/1000) : 0;
       const interacting=actions.update(seconds);
-      const dt=interacting || initiative.active ? 0 : seconds;
+      const dt=interacting || watching || initiative.active ? 0 : seconds;
       last=now;
       if(dirty) measure();
       // Keep the last painted frame during a lazy module load.
@@ -297,6 +305,26 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
         canvas.dataset.mood=invitation.mood;
         canvas.dataset.state=invitation.time<1.8 ? "invite" : invitation.time<3.92 ? "waiting" : "withdraw";
       }
+      watching=false;
+      if(stage && !departure && !interacting){
+        const strength=spectator.tick(now,seconds,actions.mood,grounded && state!=="drowsy");
+        if(strength){
+          watching=true;
+          const dx=stage.left+stage.width/2-location.x;
+          const dy=stage.top+stage.height/2-location.y;
+          const scale=strength/Math.max(1,Math.hypot(dx,dy));
+          const u=mirror*(dx*Math.cos(angle)+dy*Math.sin(angle))*scale;
+          const v=(dy*Math.cos(angle)-dx*Math.sin(angle))*scale;
+          motion.watch={x:u,y:v};
+          motion.angle+=.22*u;
+          motion.curiosity=.72*strength;
+          if(motion.walk){
+            motion.walk.lean=(motion.walk.lean ?? 0)+.48*u;
+            motion.walk.focus=Math.max(motion.walk.focus,strength);
+          }
+          canvas.dataset.state="watch";
+        }
+      }
       const override=actions.override(location,p=>landing(p,bounds!,ledges,route==="fixed"));
       if(override){
         location=override.location;
@@ -319,6 +347,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       }
     }
     function sync(){
+      spectator.cancel();
       interrupt();
       cancelAnimationFrame(frame);
       last=0;
@@ -337,6 +366,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
     sync();
     return ()=>{
       cancelAnimationFrame(frame);
+      spectator.reset();
       attention.abort();
       initiative.stop();
       actions.dispose();
@@ -353,7 +383,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       window.removeEventListener("blur",sync);
       window.removeEventListener("resize",invalidate);
     };
-  },[invitations,initiative,memory,followEnabled,page,route,composer,tone,covered,reduced]);
+  },[spectator,invitations,initiative,memory,followEnabled,page,route,composer,tone,covered,reduced]);
   return <>
     <canvas ref={ref} hidden={covered} className="void-hollow" data-route={route} data-tone={tone} aria-hidden="true"/>
     <button ref={hit} hidden type="button" className="hollow-touch" aria-label="Greet Hollow" aria-description="Drag to move, or use arrow keys then Enter to place. Escape cancels."/>
