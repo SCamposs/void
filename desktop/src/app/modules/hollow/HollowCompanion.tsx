@@ -5,6 +5,7 @@ import { useHollow, type Tone } from "./preferences";
 import { Hollow, Wander, perimeter, type Pose } from "./runtime.js";
 import { dividers, surfaces } from "./dividers";
 import { follow, type Position } from "./follow";
+import { landing } from "./landing";
 import { interaction } from "./interaction";
 import "./hollow.css";
 
@@ -120,6 +121,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
       const box=locate(root,route,composer,page);
       const next = box && route==="main" ? dividers(root,box) : [];
       const changed = JSON.stringify(next)!==JSON.stringify(ledges);
+      if(changed || box?.left!==bounds?.left || box?.top!==bounds?.top || box?.height!==bounds?.height || box?.width!==bounds?.width) actions.layoutChanged();
       if(!box || !bounds || box.width!==bounds.width || box.height!==bounds.height || box.dock!==bounds.dock){
         retire();
       } else if(changed){
@@ -246,11 +248,12 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
         location.x=Math.max(radius-dx,Math.min(window.innerWidth-radius-dx,location.x));
         location.y=Math.max(radius-dy,Math.min(window.innerHeight-radius-dy,location.y));
       }
-      const override=actions.override(location);
+      const override=actions.override(location,p=>landing(p,bounds!,ledges,route==="fixed"));
       if(override){
         location=override.location;
         motion=override.motion;
         canvas.dataset.state=override.state;
+        surface=override.surface ?? (override.state==="wave" ? surface : override.state);
       }
       lastDraw.current={...location,page,travelling:surface==="following"};
       const anchor=Hollow.draw(ctx!,location.size,motion,tone);
@@ -261,6 +264,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
     }
     function input(e:Event){
       if(e.target instanceof HTMLTextAreaElement && e.target.closest(".mind-composer")){
+        actions.cancel();
         writing=3.2;
         quiet=reaction=0;
       }
@@ -300,6 +304,6 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
   },[followEnabled,page,route,composer,tone,covered,reduced]);
   return <>
     <canvas ref={ref} hidden={covered} className="void-hollow" data-route={route} data-tone={tone} aria-hidden="true"/>
-    <button ref={hit} hidden type="button" className="hollow-touch" aria-label="Greet Hollow"/>
+    <button ref={hit} hidden type="button" className="hollow-touch" aria-label="Greet Hollow" aria-description="Drag to move, or use arrow keys then Enter to place. Escape cancels."/>
   </>;
 }

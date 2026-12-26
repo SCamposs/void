@@ -1,11 +1,14 @@
 import { Hollow } from "./runtime.js";
+import type { Seat } from "./landing";
 import { follow, type Position } from "./follow";
 
 export function interaction(button:HTMLButtonElement,reduced:boolean) {
   let greeting=0;
   let grip:{id:number;sx:number;sy:number;dx:number;dy:number;size:number}|undefined;
   let held:Position|undefined;
-  let returning:ReturnType<typeof follow>|undefined;
+  let journey:ReturnType<typeof follow>|undefined;
+  let seat:Seat|undefined;
+  let keyboard=false, resting=0;
   let elapsed=0, swing=0, age=0;
   let visible:Position|undefined;
   const listeners=new AbortController();
@@ -14,7 +17,7 @@ export function interaction(button:HTMLButtonElement,reduced:boolean) {
     greeting=1.3;
   }
   function down(e:PointerEvent){
-    if(!visible || !e.isPrimary || e.button!==0 || grip) return;
+    if(!visible || keyboard || !e.isPrimary || e.button!==0 || grip) return;
     e.preventDefault();
     e.stopPropagation();
     const rect=button.getBoundingClientRect();
@@ -26,17 +29,22 @@ export function interaction(button:HTMLButtonElement,reduced:boolean) {
     if(!grip || grip.id!==e.pointerId) return;
     if(!held && Math.hypot(e.clientX-grip.sx,e.clientY-grip.sy)<5) return;
     const {size,dx,dy}=grip;
-    const x=Math.max(size/2,Math.min(innerWidth-size/2,e.clientX+dx));
-    const y=Math.max(size,Math.min(innerHeight-size*.18,e.clientY+dy+size*.41));
+    carry(e.clientX+dx,e.clientY+dy+size*.41,size);
+  }
+  function carry(px:number,py:number,size:number){
+    const x=Math.max(size/2,Math.min(innerWidth-size/2,px));
+    const y=Math.max(size,Math.min(innerHeight-size*.18,py));
     swing=Math.min(.32,Math.max(-.32,(x-(held?.x ?? x))*.025+swing*.7));
     held={x,y,size,angle:0,mirror:1};
     greeting=0;
-    returning=undefined;
+    seat=journey=undefined;
     button.dataset.held="true";
   }
   function cancel(){
     const id=grip?.id;
-    grip=held=returning=undefined;
+    keyboard=false;
+    grip=held=journey=seat=undefined;
+    greeting=0;
     delete button.dataset.held;
     if(id!==undefined && button.hasPointerCapture(id)) button.releasePointerCapture(id);
   }
@@ -58,15 +66,34 @@ export function interaction(button:HTMLButtonElement,reduced:boolean) {
   },{signal});
   window.addEventListener("blur",cancel,{signal});
   window.addEventListener("keydown",e=>{
-    if(e.key==="Escape" && grip){e.preventDefault();e.stopPropagation();cancel();}
+    if(e.key==="Escape" && (grip || keyboard || seat || journey)){
+      e.preventDefault();e.stopPropagation();cancel();return;
+    }
+    if(e.target!==button || !visible || grip) return;
+    const dir:Record<string,number[]>={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+    if(Object.prototype.hasOwnProperty.call(dir,e.key)){
+      e.preventDefault();e.stopPropagation();
+      const [dx,dy]=dir[e.key], step=e.shiftKey?48:12;
+      const p=held ?? visible;
+      keyboard=true;
+      carry(p.x+dx*step,p.y+dy*step,p.size);
+    } else if(keyboard && (e.key==="Enter" || e.key===" ")){
+      e.preventDefault();e.stopPropagation();
+      keyboard=false;
+      delete button.dataset.held;
+    }
   },{capture:true,signal});
 
+  button.addEventListener("blur",()=>{if(keyboard) cancel();},{signal});
   function update(seconds:number){
     greeting=Math.max(0,greeting-seconds);
     age+=seconds;
     swing*=Math.exp(-seconds*7);
-    if(returning) elapsed+=seconds;
-    return !!(grip || held || returning || greeting>0);
+    if(!grip && !greeting){
+      if(journey) elapsed+=seconds;
+      else if(seat) resting-=seconds;
+    }
+    return !!(grip || held || journey || seat || greeting>0);
   }
   function wave(){
     const t=1.3-greeting;
@@ -80,13 +107,20 @@ export function interaction(button:HTMLButtonElement,reduced:boolean) {
     }
     return pose;
   }
-  function override(base:Position){
-    if(held && !grip){
-      returning=follow(held,base);
+  function override(base:Position,nearest:(p:Position)=>Seat){
+    if(held && !grip && !keyboard){
+      seat=nearest(held);
+      journey=follow(held,seat);
+      resting=5;
       elapsed=0;
       held=undefined;
     }
-    if(returning && (reduced || elapsed>=returning.duration)) returning=undefined;
+    if(seat && resting<=0){
+      journey=follow(seat,base);
+      elapsed=0;
+      seat=undefined;
+    }
+    if(journey && (reduced || elapsed>=journey.duration)) journey=undefined;
     if(held){
       const pose=Hollow.motion(age,Hollow.weights("listen"),reduced);
       pose.angle=reduced ? 0 : swing;
@@ -95,8 +129,14 @@ export function interaction(button:HTMLButtonElement,reduced:boolean) {
         turn:0,seat:1,focus:.3,gaze:.18,lean:0};
       return {location:held,motion:pose,state:"held"};
     }
-    if(returning) return {location:returning.at(elapsed),motion:Hollow.motion(age,Hollow.weights("idle")),state:"returning"};
-    if(greeting) return {location:base,motion:wave(),state:"wave"};
+    if(journey){
+      const location=journey.at(elapsed);
+      const u=elapsed/journey.duration;
+      location.angle+=(seat ?? base).angle*u*u*(3-2*u);
+      return {location,motion:Hollow.motion(age,Hollow.weights("idle")),state:seat?"landing":"returning"};
+    }
+    if(greeting) return {location:seat ?? base,motion:wave(),state:"wave",surface:seat?.id};
+    if(seat) return {location:seat,motion:Hollow.motion(age,Hollow.weights("idle"),reduced),state:"placed",surface:seat.id};
   }
   // A small round target stays on the head, even on walls and the ceiling.
   function position(p:Position,anchor:number,enabled:boolean){
@@ -109,10 +149,13 @@ export function interaction(button:HTMLButtonElement,reduced:boolean) {
     button.style.width=button.style.height=diameter+"px";
     button.style.transform="translate("+Math.round(x-diameter/2)+"px,"+Math.round(y-diameter/2)+"px)";
   }
+  function layoutChanged(){
+    if(!grip && !keyboard && (seat || journey)) cancel();
+  }
   function dispose(){
     listeners.abort();
     cancel();
     button.hidden=true;
   }
-  return {update,override,position,cancel,dispose};
+  return {update,override,position,cancel,layoutChanged,dispose};
 }

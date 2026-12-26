@@ -74,13 +74,19 @@ for (const direction of [1, -1]) {
     await page.goto("/");
     await page.getByRole("button",{name:"Skip Intro"}).click();
     const canvas = page.locator(".void-hollow");
-    await expect(canvas).toHaveAttribute("data-state","walk",{timeout:9000});
-    const offset = await canvas.evaluate(el => {
-      const box = el.getBoundingClientRect();
-      const main = document.querySelector(".void-main")!.getBoundingClientRect();
-      return box.left + box.width/2 - (main.left + 2 + main.width*.75);
-    });
-    expect(Math.abs(offset)).toBeLessThan(22);
+    // Measure on the first walking frame, before a remote polling round trip
+    // can add several steps to the apparent shift.
+    const offset = await canvas.evaluate(el => new Promise<number>(resolve=>{
+      const observer=new MutationObserver(()=>{
+        if(el.getAttribute("data-state")!=="walk") return;
+        observer.disconnect();
+        const box=el.getBoundingClientRect();
+        const main=document.querySelector(".void-main")!.getBoundingClientRect();
+        resolve(box.left+box.width/2-(main.left+2+main.width*.75));
+      });
+      observer.observe(el,{attributes:true,attributeFilter:["data-state"]});
+    }));
+    expect(Math.abs(offset)).toBeLessThan(7);
     if (direction === 1) {
       // At 90 degrees the feet touch the right edge and the head stays inside.
       await expect.poll(() => canvas.evaluate(el => {
