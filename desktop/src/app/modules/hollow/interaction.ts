@@ -1,5 +1,5 @@
 import { type createTemperament, carriedPose, settledPose, disposition, greetingDuration, greetingPose, type Mood } from "./mood";
-import {holdDelay,petPose,settleTime} from "./pet";
+import {holdDelay,petPose,settleTime,stroke} from "./pet";
 import { answerPose } from "./initiative";
 import { Hollow } from "./runtime.js";
 import type { Seat } from "./landing";
@@ -19,7 +19,7 @@ export function interaction(button:HTMLButtonElement,reduced:boolean,
     baseMood=disposition(phase,curiosity,fatigue);
     mood=memory.current(baseMood);
   }
-  let pet:{time:number;release:number}|undefined;
+  let pet:{time:number;release:number;lean:number;aim:number}|undefined;
   let pressingKey=false, pressTime=0;
   function releasePet(){
     if(pet) pet.release=settleTime;
@@ -50,7 +50,13 @@ export function interaction(button:HTMLButtonElement,reduced:boolean,
   }
   function move(e:PointerEvent){
     if(!grip || grip.id!==e.pointerId) return;
-    if(!held && Math.hypot(e.clientX-grip.sx,e.clientY-grip.sy)<5) return;
+    const offsetX=e.clientX-grip.sx,offsetY=e.clientY-grip.sy;
+    const distance=Math.hypot(offsetX,offsetY);
+    if(pet && visible && distance<grip.size*.48){
+      pet.aim=stroke(offsetX,offsetY,visible.angle,visible.mirror,grip.size);
+      return;
+    }
+    if(!held && distance<5) return;
     const {size,dx,dy}=grip;
     carry(e.clientX+dx,e.clientY+dy+size*.41,size);
   }
@@ -134,10 +140,11 @@ export function interaction(button:HTMLButtonElement,reduced:boolean,
       if(pressTime>=holdDelay){
         contact();
         greeting=0;
-        pet={time:0,release:Infinity};
+        pet={time:0,release:Infinity,lean:0,aim:0};
       }
     }
     if(pet){
+      pet.lean+=(pet.aim-pet.lean)*(1-Math.exp(-seconds/.095));
       pet.time+=seconds;
       pet.release-=seconds;
       if(pet.release<=0) pet=undefined;
@@ -179,7 +186,7 @@ export function interaction(button:HTMLButtonElement,reduced:boolean,
     }
     if(pet){
       const release=Math.min(1,pet.release/settleTime);
-      return {location:seat ?? base,surface:seat?.id,state:"pet",motion:petPose(mood,pet.time,release,reduced)};
+      return {location:seat ?? base,surface:seat?.id,state:"pet",motion:petPose(mood,pet.time,release,reduced,pet.lean)};
     }
     if(greeting){
       const reply=answering && !reduced;

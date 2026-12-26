@@ -4,14 +4,24 @@ import {Hollow} from "./runtime.js";
 export const holdDelay=.55;
 export const settleTime=.65;
 
-export function petPose(mood:Mood,time:number,release:number,reduced:boolean){
+// Project screen displacement onto the head's local horizontal axis.
+export function stroke(dx:number,dy:number,angle:number,mirror:number,size:number){
+  const along=(dx*Math.cos(angle)+dy*Math.sin(angle))*mirror;
+  return Math.max(-1,Math.min(1,along/(size*.32)));
+}
+
+export function petPose(mood:Mood,time:number,release:number,reduced:boolean,lean=0){
   const t=reduced ? 0 : time;
   const amount=reduced ? 1 : Math.min(1,time/.28)*release;
   const pose=Hollow.motion(t,Hollow.blend(Hollow.weights("idle"),Hollow.weights("drowsy"),amount),reduced);
-  pose.angle+=amount*(.21+.08*Math.sin(t*3));
+  pose.angle+=amount*(.16+.08*Math.sin(t*3)+(reduced ? 0 : lean*.38));
   pose.lift-=amount*(.7+.45*Math.sin(t*4));
   pose.blink=amount*.52;
   pose.curiosity=amount*(mood==="sleepy" ? .2 : .65);
   pose.swing=!reduced && mood==="playful" ? 2.4*Math.sin(t*7)*amount : 0;
+  if(!reduced){
+    pose.satellite+=lean*amount*.75;
+    pose.arc+=Math.abs(lean)*amount*.28;
+  }
   return pose;
 }

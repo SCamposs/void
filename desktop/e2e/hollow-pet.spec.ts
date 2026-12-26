@@ -30,3 +30,17 @@ test("keyboard petting respects reduced motion and Escape",async({page})=>{
   await page.keyboard.up("p");
   await expect(canvas).toHaveAttribute("data-state","idle");
 });
+
+test("a small stroke stays on the head, a wider movement becomes a drag",async({page})=>{
+  const {canvas,x,y}=await open(page);
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await expect(canvas).toHaveAttribute("data-state","pet");
+  await page.mouse.move(x+9,y);
+  await page.mouse.move(x-9,y);
+  await expect(canvas).toHaveAttribute("data-state","pet");
+  await page.mouse.move(x+60,y);
+  await expect(canvas).toHaveAttribute("data-state","held");
+  await page.mouse.up();
+  await expect(canvas).not.toHaveAttribute("data-state","held");
+});
