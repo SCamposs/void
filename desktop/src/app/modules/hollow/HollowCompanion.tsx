@@ -10,6 +10,7 @@ import { createTemperament } from "./mood";
 import { createInitiative, invitePose } from "./initiative";
 import { outcomePose, watchDirection, watchPose } from "./outcome";
 import { observeSignals, spectatorModules, type Outcome } from "./signals";
+import { createTracker } from "./tracking";
 import { createSpectator } from "./spectator";
 import { interaction } from "./interaction";
 import "./hollow.css";
@@ -101,6 +102,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
     const root=canvas.closest(".void-app")!;
     let bounds:Bounds|null=null, agent:ReturnType<typeof Wander.create>|undefined;
     let frame=0, last=0, clock=0, quiet=0, writing=0, reaction=0, previous=event.current;
+    const tracker=createTracker();
     let stage:DOMRect|undefined, watching=false;
     let closing=false;
     let outcome:{result:Outcome;time:number}|undefined;
@@ -167,6 +169,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       const box=locate(root,route,composer,page);
       const field=route==="side" && invitations && box?.size===32 ?
         root.querySelector("[data-hollow-watch]") : null;
+      tracker.measure(field);
       stage=field?.getBoundingClientRect();
       closing=field?.getAttribute("data-hollow-watch")==="closing";
       if(!stage) spectator.reset();
@@ -330,8 +333,9 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
         const strength=spectator.tick(now,seconds,actions.mood,grounded && state!=="drowsy",closing,!closing && page!=="typing");
         if(strength){
           watching=true;
-          const dx=stage.left+stage.width/2-location.x;
-          const dy=stage.top+stage.height/2-location.y;
+          const aim=tracker.aim(stage);
+          const dx=aim.x-location.x;
+          const dy=aim.y-location.y;
           const direction=watchDirection(dx,dy,angle,mirror);
           const lift=watchPose(motion,direction.x,direction.y,strength,spectator.impressed);
           location.x+=Math.sin(angle)*lift;
@@ -396,6 +400,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       initiative.stop();
       actions.dispose();
       pointer?.dispose();
+      tracker.dispose();
       observer.disconnect();
       resize.disconnect();
       document.removeEventListener("focusin",invalidate);

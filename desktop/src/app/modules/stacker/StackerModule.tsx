@@ -1166,7 +1166,7 @@ export function StackerModule() {
               const background = empty ? "transparent" : ghost ? `color-mix(in srgb, ${tone} ${ghostOpacity * 30}%, transparent)`
                 : pieceSkin === "ice-glass" ? `linear-gradient(145deg, ${tone}, color-mix(in srgb, ${tone} 84%, #141b27))`
                 : pieceSkin === "wireframe" ? "transparent" : tone;
-              return <div key={`${x}-${y}`} data-cell={empty ? "empty" : ghost ? "ghost" : active ? "active" : "settled"} className="stacker-cell"
+              return <div key={`${x}-${y}`} data-hollow-target={active && countdownStep===null || undefined} data-cell={empty ? "empty" : ghost ? "ghost" : active ? "active" : "settled"} className="stacker-cell"
                 style={{ background, ["--piece-tone" as string]: tone, borderColor: empty ? `rgba(218,230,249,${gridIntensity * 0.09})` : ghost ? `color-mix(in srgb, ${tone} ${Math.min(75, ghostOpacity * 220)}%, transparent)` : pieceSkin === "wireframe" ? tone : "rgba(0,0,0,0.24)", boxShadow: !empty && !ghost && pieceSkin === "soft-glow" ? `0 0 6px ${tone}` : !empty && !ghost && pieceSkin === "ice-glass" ? "inset 0 1px rgba(248,252,255,0.65), inset 1px 0 rgba(230,243,255,0.28), inset 0 -1px rgba(9,17,30,0.18)" : "none" }} />;
             }))}
             {!reducedMotion && state.lastLock?.cells?.filter((cell) => cell.y >= 0).map((cell, index) => <div key={`lock-${state.lastLock?.id}-${index}`} className="stacker-lock-flash" style={{ left: `${cell.x * 10}%`, top: `${cell.y * 5}%` }} />)}
