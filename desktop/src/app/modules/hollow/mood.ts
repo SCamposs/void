@@ -81,3 +81,30 @@ export function settledPose(mood:Mood,elapsed:number,reduced:boolean){
   pose.curiosity=style.light*weight;
   return pose;
 }
+
+
+// Only two countdowns survive navigation. No pointer history or message content.
+export function createTemperament(){
+  let interest=0, play=0;
+  function tick(seconds:number){
+    interest=Math.max(0,interest-seconds);
+    play=Math.max(0,play-seconds);
+  }
+  function current(base:Mood):Mood{
+    if(base==="sleepy") return base;
+    if(play>0 || base==="playful") return "playful";
+    return interest>0 ? "curious" : base;
+  }
+  function contact(base:Mood){
+    const response=current(base);
+    if(response==="sleepy"){
+      play=0;
+      interest=8;
+    } else {
+      if(interest>0) play=10;
+      interest=18;
+    }
+    return response;
+  }
+  return {tick,current,contact};
+}

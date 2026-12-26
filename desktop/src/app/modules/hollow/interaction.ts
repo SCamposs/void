@@ -1,13 +1,19 @@
-import { carriedPose, settledPose, disposition, greetingDuration, greetingPose, type Mood } from "./mood";
+import { type createTemperament, carriedPose, settledPose, disposition, greetingDuration, greetingPose, type Mood } from "./mood";
 import { Hollow } from "./runtime.js";
 import type { Seat } from "./landing";
 import { follow, type Position } from "./follow";
 
-export function interaction(button:HTMLButtonElement,reduced:boolean) {
+export function interaction(button:HTMLButtonElement,reduced:boolean,
+  memory:ReturnType<typeof createTemperament>,onContact:()=>void) {
   let greeting=0;
-  let mood:Mood="calm";
+  let baseMood:Mood="calm", mood:Mood="calm", placedMood:Mood="calm";
+  function contact(){
+    mood=memory.contact(baseMood);
+    onContact();
+  }
   function observe(phase:string,curiosity:number,fatigue:number){
-    mood=disposition(phase,curiosity,fatigue);
+    baseMood=disposition(phase,curiosity,fatigue);
+    mood=memory.current(baseMood);
   }
   let grip:{id:number;sx:number;sy:number;dx:number;dy:number;size:number}|undefined;
   let held:Position|undefined;
@@ -19,6 +25,7 @@ export function interaction(button:HTMLButtonElement,reduced:boolean) {
   const listeners=new AbortController();
   const {signal}=listeners;
   function greet(){
+    contact();
     greeting=greetingDuration(mood);
   }
   function down(e:PointerEvent){
@@ -40,7 +47,11 @@ export function interaction(button:HTMLButtonElement,reduced:boolean) {
     const x=Math.max(size/2,Math.min(innerWidth-size/2,px));
     const y=Math.max(size,Math.min(innerHeight-size*.18,py));
     swing=Math.min(.32,Math.max(-.32,(x-(held?.x ?? x))*.025+swing*.7));
-    if(!held) pickup=age;
+    if(!held){
+      contact();
+      pickup=age;
+      placedMood=mood;
+    }
     held={x,y,size,angle:0,mirror:1};
     greeting=0;
     seat=journey=undefined;
@@ -92,7 +103,9 @@ export function interaction(button:HTMLButtonElement,reduced:boolean) {
 
   button.addEventListener("blur",()=>{if(keyboard) cancel();},{signal});
   function update(seconds:number){
+    memory.tick(seconds);
     greeting=Math.max(0,greeting-seconds);
+    if(!greeting && !held && !journey) mood=seat ? placedMood : memory.current(baseMood);
     age+=seconds;
     swing*=Math.exp(-seconds*7);
     if(!grip && !greeting){
@@ -126,7 +139,7 @@ export function interaction(button:HTMLButtonElement,reduced:boolean) {
       return {location,motion:Hollow.motion(age,Hollow.weights("idle")),state:seat?"landing":"returning"};
     }
     if(greeting) return {location:seat ?? base,motion:greetingPose(mood,greeting,reduced),state:"wave",surface:seat?.id};
-    if(seat) return {location:seat,motion:settledPose(mood,5-resting,reduced),state:"placed",surface:seat.id};
+    if(seat) return {location:seat,motion:settledPose(placedMood,5-resting,reduced),state:"placed",surface:seat.id};
   }
   // A small round target stays on the head, even on walls and the ceiling.
   function position(p:Position,anchor:number,enabled:boolean){

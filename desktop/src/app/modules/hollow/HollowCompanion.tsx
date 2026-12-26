@@ -6,6 +6,7 @@ import { Hollow, Wander, perimeter, type Pose } from "./runtime.js";
 import { dividers, surfaces } from "./dividers";
 import { follow, type Position } from "./follow";
 import { landing } from "./landing";
+import { createTemperament } from "./mood";
 import { interaction } from "./interaction";
 import "./hollow.css";
 
@@ -75,6 +76,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
   followEnabled:boolean; page:ModuleId; route:Route; composer:boolean; tone:Tone; covered:boolean; reduced:boolean; activity:Activity;
 }) {
   const ref=useRef<HTMLCanvasElement>(null);
+  const [memory]=useState(createTemperament);
   const hit=useRef<HTMLButtonElement>(null);
   const lastDraw=useRef<(Position & {page:ModuleId; travelling:boolean}) | null>(null);
   const event=useRef(activity);
@@ -84,7 +86,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
     const ctx=canvas.getContext("2d");
     if (!ctx || covered) return;
     const target=hit.current!;
-    const actions=interaction(target,reduced);
+
     const previousDraw=lastDraw.current;
     let departure=followEnabled && previousDraw && (previousDraw.page!==page || previousDraw.travelling) ? previousDraw : null;
     let started=0;
@@ -93,6 +95,13 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
     const root=canvas.closest(".void-app")!;
     let bounds:Bounds|null=null, agent:ReturnType<typeof Wander.create>|undefined;
     let frame=0, last=0, clock=0, quiet=0, writing=0, reaction=0, previous=event.current;
+    const actions=interaction(target,reduced,memory,()=>{
+      if(!roaming) quiet=0;
+      if(agent && ["sleep","drowsy"].includes(agent.view().phase)){
+        agent.listen(true);
+        agent.listen(false);
+      }
+    });
     let dirty=true, roaming=false, recall=-1, returned=-1, hidden=false;
     let pose:Pose="idle", weights=Hollow.weights(pose), origin=weights, changed=0;
     const invalidate=()=>{dirty=true;};
@@ -216,7 +225,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
           changed=clock;
         }
         const state=reaction ? signal : pose;
-        if(reduced && !interacting && !geometryChanged && canvas.dataset.state===state) return;
+        if(reduced && !interacting && !geometryChanged && canvas.dataset.state===state && canvas.dataset.mood===actions.mood) return;
         canvas.dataset.state=state;
         weights=Hollow.blend(origin,Hollow.weights(pose),reduced?1:(clock-changed)/.42);
         motion=Hollow.motion(clock,weights,reduced);
@@ -252,6 +261,10 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
       }
       if(!interacting) actions.observe(canvas.dataset.state ?? "idle",curiosity,fatigue);
       canvas.dataset.mood=actions.mood;
+      if(!interacting && !busy && !reaction){
+        const light=actions.mood==="playful" ? .36 : actions.mood==="curious" ? .16 : 0;
+        motion.curiosity=Math.max(light,motion.curiosity ?? 0);
+      }
       const override=actions.override(location,p=>landing(p,bounds!,ledges,route==="fixed"));
       if(override){
         location=override.location;
@@ -305,7 +318,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
       window.removeEventListener("blur",sync);
       window.removeEventListener("resize",invalidate);
     };
-  },[followEnabled,page,route,composer,tone,covered,reduced]);
+  },[memory,followEnabled,page,route,composer,tone,covered,reduced]);
   return <>
     <canvas ref={ref} hidden={covered} className="void-hollow" data-route={route} data-tone={tone} aria-hidden="true"/>
     <button ref={hit} hidden type="button" className="hollow-touch" aria-label="Greet Hollow" aria-description="Drag to move, or use arrow keys then Enter to place. Escape cancels."/>

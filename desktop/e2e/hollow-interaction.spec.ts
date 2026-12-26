@@ -92,3 +92,17 @@ test("Hollow chooses safe points on all four edges and clamps a divider seat",as
   expect(nearest(515,480)).toMatchObject({x:480,y:478,id:"row"});
   expect(nearest(200,400,true).id).toBe("dock");
 });
+
+test("Hollow remembers recent greetings across modules",async({page})=>{
+  const {hit,canvas}=await open(page);
+  for(const mood of ["calm","curious","playful"]){
+    await hit.click();
+    await expect(canvas).toHaveAttribute("data-state","wave");
+    await expect(canvas).toHaveAttribute("data-mood",mood);
+    await expect(canvas).toHaveAttribute("data-state","idle");
+    if(mood==="calm"){
+      await page.getByRole("navigation").getByRole("button",{name:"Settings"}).click();
+      await expect(canvas).toHaveAttribute("data-surface","dock");
+    }
+  }
+});

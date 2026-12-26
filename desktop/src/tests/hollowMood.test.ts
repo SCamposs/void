@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { carriedPose, settledPose, disposition, greetingDuration, greetingPose, type Mood } from "../app/modules/hollow/mood";
+import { createTemperament, carriedPose, settledPose, disposition, greetingDuration, greetingPose, type Mood } from "../app/modules/hollow/mood";
 
 const moods:Mood[]=["calm","curious","playful","sleepy"];
 
@@ -29,4 +29,22 @@ it("keeps gestures distinct in hand and still when reduced",()=>{
   });
   expect(new Set(poses).size).toBe(4);
   expect(settledPose("sleepy",4,false).curiosity).toBe(0);
+});
+
+it("builds interest, eases back to calm and prioritizes sleep",()=>{
+  const memory=createTemperament();
+  expect(memory.contact("calm")).toBe("calm");
+  memory.tick(3);
+  expect(memory.contact("calm")).toBe("curious");
+  memory.tick(2);
+  expect(memory.current("calm")).toBe("playful");
+  memory.tick(9);
+  expect(memory.current("calm")).toBe("curious");
+  memory.tick(8);
+  expect(memory.current("calm")).toBe("calm");
+  memory.contact("calm");
+  memory.contact("calm");
+  expect(memory.contact("sleepy")).toBe("sleepy");
+  expect(memory.current("calm")).toBe("curious");
+  expect(createTemperament().current("calm")).toBe("calm");
 });
