@@ -8,6 +8,7 @@ import { follow, type Position } from "./follow";
 import { landing } from "./landing";
 import { createTemperament } from "./mood";
 import { createInitiative, invitePose } from "./initiative";
+import { outcomePose, type Outcome } from "./outcome";
 import { createSpectator } from "./spectator";
 import { interaction } from "./interaction";
 import "./hollow.css";
@@ -100,8 +101,15 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
     let bounds:Bounds|null=null, agent:ReturnType<typeof Wander.create>|undefined;
     let frame=0, last=0, clock=0, quiet=0, writing=0, reaction=0, previous=event.current;
     let stage:DOMRect|undefined, watching=false;
-    const actions=interaction(target,reduced,memory,()=>{
+    let closing=false;
+    let outcome:{result:Outcome;time:number}|undefined;
+    function dismiss(){
+      outcome=undefined;
+      watching=false;
       spectator.cancel();
+    }
+    const actions=interaction(target,reduced,memory,()=>{
+      dismiss();
       const invited=initiative.accept();
       if(!roaming) quiet=0;
       if(agent && ["sleep","drowsy"].includes(agent.view().phase)){
@@ -112,6 +120,14 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
     });
     let silence=0;
     const attention=new AbortController();
+    window.addEventListener("void:hollow-outcome",e=>{
+      const result=(e as CustomEvent<Outcome>).detail;
+      if(!watching || outcome || canvas.dataset.state!=="watch" || document.hidden || !document.hasFocus()) return;
+      if(page==="typing" && result==="record"){
+        outcome={result,time:0};
+        spectator.cancel();
+      }
+    },{signal:attention.signal});
     function interrupt(e?:Event){
       if(e?.target===target) return;
       silence=0;
@@ -147,10 +163,12 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       }
       hidden=Boolean(document.querySelector('[role="dialog"],[role="alertdialog"],[role="listbox"],.void-dialog-backdrop,:fullscreen'));
       const box=locate(root,route,composer,page);
-      stage=route==="side" && invitations && box?.size===32 ?
-        root.querySelector("[data-hollow-watch]")?.getBoundingClientRect() : undefined;
+      const field=route==="side" && invitations && box?.size===32 ?
+        root.querySelector("[data-hollow-watch]") : null;
+      stage=field?.getBoundingClientRect();
+      closing=field?.getAttribute("data-hollow-watch")==="closing";
       if(!stage) spectator.reset();
-      if(hidden) spectator.cancel();
+      if(hidden || box?.size!==32 || (outcome && stage)) dismiss();
       const next = box && route==="main" ? dividers(root,box) : [];
       const changed = JSON.stringify(next)!==JSON.stringify(ledges);
       if(changed || box?.left!==bounds?.left || box?.top!==bounds?.top || box?.height!==bounds?.height || box?.width!==bounds?.width) actions.layoutChanged();
@@ -307,7 +325,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       }
       watching=false;
       if(stage && !departure && !interacting){
-        const strength=spectator.tick(now,seconds,actions.mood,grounded && state!=="drowsy");
+        const strength=spectator.tick(now,seconds,actions.mood,grounded && state!=="drowsy",closing);
         if(strength){
           watching=true;
           const dx=stage.left+stage.width/2-location.x;
@@ -324,6 +342,17 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
           }
           canvas.dataset.state="watch";
         }
+      }
+      if(outcome){
+        outcome.time+=seconds;
+        const moment=outcomePose(outcome.result,outcome.time);
+        if(moment && !interacting){
+          watching=true;
+          motion=moment.pose;
+          location.x+=Math.sin(angle)*moment.hop*size/32;
+          location.y-=Math.cos(angle)*moment.hop*size/32;
+          canvas.dataset.state=moment.state;
+        } else outcome=undefined;
       }
       const override=actions.override(location,p=>landing(p,bounds!,ledges,route==="fixed"));
       if(override){
@@ -347,7 +376,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       }
     }
     function sync(){
-      spectator.cancel();
+      dismiss();
       interrupt();
       cancelAnimationFrame(frame);
       last=0;
