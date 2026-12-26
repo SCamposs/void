@@ -32,6 +32,17 @@ const Hollow = (() => {
     }
   }
 
+  // Compare local tangents, including across the angle wrap and in reverse.
+  function anticipate(walk, sample, time, direction=1) {
+    const ahead = seconds => {
+      const delta = direction*(walk.angle-sample(time+seconds).angle)
+      return ease(clamp(Math.sin(delta)/.74))
+    }
+    const free = (1-walk.focus)*(1-(walk.seat||0))
+    walk.gaze = free*ahead(.94)
+    walk.lean = free*ahead(.57)
+  }
+
   const expressive = ['#000000','#101116','#252338','#494568','#756EB0','#A49CDF','#D3CAFF','#F3F7FC']
   function tint(a,b,t) {
     const channels=[1,3,5].map(i=>Math.round(mix(parseInt(a.slice(i,i+2),16),parseInt(b.slice(i,i+2),16),t)))
@@ -46,6 +57,7 @@ const Hollow = (() => {
       tone==='glacial' ? glacial : violet
     const arcLight = tone==='mood' ? tint(tint(glacial[7],glacial[5],dim), '#B5A2FF',clamp(feeling+p*.22)) : palette[7]
     const walk = pose.walk
+    const gaze = walk?.gaze || 0, lean = walk?.lean || 0
     const scale = size/32
     const px = 1/scale
     const pad = Math.ceil(scale*2)
@@ -53,10 +65,10 @@ const Hollow = (() => {
     if (canvas.width !== size+2*pad) canvas.width = canvas.height = size+2*pad
     ctx.clearRect(0,0,canvas.width,canvas.height)
     const seat = pad + Math.round(size*27/32)
-    const cos = Math.cos(angle), sin = Math.sin(angle)
-    const orbit = angle*.7 + arc
+    const cos = Math.cos(angle-.26*gaze), sin = Math.sin(angle-.26*gaze)
+    const orbit = angle*.7 + arc + lean*.22
     const ax = Math.cos(orbit), ay = Math.sin(orbit)
-    const cx = walk ? 1.2-1.7*walk.focus : -1.18*p+1.5*sleep-.65*think-.6*reply
+    const cx = walk ? 1.2-1.7*walk.focus+lean*2.9 : -1.18*p+1.5*sleep-.65*think-.6*reply
     const cy = walk ? 13.5+walk.bob : 14-Math.round(lift*scale)*px-.55*p+1.55*drowsy+1.3*sleep-.42*reply
     function dot(i,j,c) {
       ctx.fillStyle = c===8 ? arcLight : palette[tone!=='mood' && c>=3 && c<=6 ? Math.max(3,c-Math.round(sleep)) : c]
@@ -66,8 +78,8 @@ const Hollow = (() => {
     for(let i=pad; i<size+pad; i++) {
       const x = (i-pad+.5)*px-16
       const dx = x-cx
-      const eyeY = (3.5-.45*p+.24*blink+dx*(Math.abs(angle)<.03 ? 0 : sin)+.65*drowsy-.65*reply)/cos
-      const eyeX = Math.abs(dx*cos+eyeY*sin-.5*p-(walk ? 2.35*(1-walk.focus) : 0))
+      const eyeY = (3.5-3.7*gaze-.45*p+.24*blink+dx*(Math.abs(angle-.26*gaze)<.03 ? 0 : sin)+.65*drowsy-.65*reply)/cos
+      const eyeX = Math.abs(dx*cos+eyeY*sin-.5*p-(walk ? 2.35*(1-walk.focus)+1.45*gaze : 0))
       const curve = (.82*sleep+.28*drowsy)*Math.max(0,1-Math.abs(eyeX-3.35)/1.65)
       const row = pad+Math.floor((cy+eyeY+curve)*scale)
       for(let j=0;j<size+pad;j++) {
@@ -94,7 +106,7 @@ const Hollow = (() => {
           if(Math.abs(u)<5.9-2*sleep && (u< -2.1 || u>-.85) &&
              Math.abs(r-12.75)<Math.max(.47,px*.54)) c = Math.abs(u)>4 ? 6 : 8
         } else if(walk) {
-          const torso = x*x/16+((y-24.4-walk.bob)/4.75)**2
+          const torso = (x-lean*(28-y)*.37)**2/16+((y-24.4-walk.bob)/4.75)**2
           if(torso<1) c=torso>.62 ? 3 : 1
         } else if(j<seat) {
           const body = x*x/20+((y-24+lift*.4)/4.1)**2
@@ -130,8 +142,8 @@ const Hollow = (() => {
         limb(x,y,x+1.1,y,false)
       }
       const swing=Math.cos(2*Math.PI*stride)*3.25*(1-focus)
-      limb(2.6,23+bob,4+swing*.5+turn*2,26.7+bob+turn-air*5,true)
-      limb(-1.5,23+bob,mix(-2.6-swing-air*2,1.3,rest),mix(26.7+bob-air*4,22.2,rest),true)
+      limb(2.6+lean*2,23+bob,4+swing*.5+turn*2+lean*3,26.7+bob+turn-air*5-lean*2,true)
+      limb(-1.5+lean*2,23+bob,mix(-2.6-swing-air*2,1.3,rest),mix(26.7+bob-air*4,22.2,rest),true)
       return pad+size-Math.round(rest*5*scale)
     }
     // Each row follows the H02 poses A–F. Blend joint positions, never whole images.
@@ -167,7 +179,7 @@ const Hollow = (() => {
     }
     return seat
   }
-  return {motion, draw, states, weights, blend}
+  return {motion, anticipate, draw, states, weights, blend}
 })()
 // Autonomous choices on a network of safe resting spots.
 // Every edge is traversable in either direction, including ballistic jumps.
@@ -272,6 +284,7 @@ const Wander = (() => {
         const still=phase==='look' ? 1 : Math.max(focus,seat)
         pose.walk={...point,stride,focus:still,seat,
           bob:(.55*Math.cos(stride*4*Math.PI)+point.air*.6)*(1-still)}
+        if(active) Hollow.anticipate(pose.walk,t=>route.sample(Math.min(t,duration)),elapsed,mirror)
         pose.angle=(phase==='look' ? -.22*Math.sin(u*Math.PI) : .055-.14*point.air)-.32*focus
         pose.arc+=.25*point.turn
         pose.blink*=1-focus
