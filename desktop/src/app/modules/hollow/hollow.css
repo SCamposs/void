@@ -3,6 +3,8 @@
   left: 0;
   top: 0;
   pointer-events: none;
+  /* The transform already translates the foot or seat anchor to the origin. */
+  transform-origin: 0 0;
   image-rendering: pixelated;
   z-index: 3;
   user-select: none;

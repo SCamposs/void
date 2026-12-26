@@ -66,3 +66,29 @@ test("Hollow explores Home, docks on Mind and follows actual generation events",
   await expect(hollow).toHaveAttribute("data-route","fixed");
   await expect(hollow).toBeVisible();
 });
+
+for (const direction of [1, -1]) {
+  test("Hollow keeps the foot anchor when facing " + direction, async ({page}) => {
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    await page.addInitScript(sign => { Math.random = () => sign === 1 ? .001 : .999; }, direction);
+    await page.goto("/");
+    await page.getByRole("button",{name:"Skip Intro"}).click();
+    const canvas = page.locator(".void-hollow");
+    await expect(canvas).toHaveAttribute("data-state","walk",{timeout:9000});
+    const offset = await canvas.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      const main = document.querySelector(".void-main")!.getBoundingClientRect();
+      return box.left + box.width/2 - (main.left + 2 + main.width*.75);
+    });
+    expect(Math.abs(offset)).toBeLessThan(22);
+    if (direction === 1) {
+      // At 90 degrees the feet touch the right edge and the head stays inside.
+      await expect.poll(() => canvas.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        const main = document.querySelector(".void-main")!.getBoundingClientRect();
+        const m = new DOMMatrix(getComputedStyle(el).transform);
+        return m.b < -.9999 && Math.abs(box.right - (main.right + 1)) < 1;
+      }),{timeout:11000}).toBe(true);
+    }
+  });
+}
