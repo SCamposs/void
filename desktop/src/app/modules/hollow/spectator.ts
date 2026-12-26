@@ -16,12 +16,13 @@ export function createSpectator(random=Math.random){
     next=now+60000;
   }
   function reset(){cancel();decided=closing=false;}
-  function tick(now:number,dt:number,mood:Mood,ready:boolean,finalSeconds=false,revisit=false){
+  function tick(now:number,dt:number,mood:Mood,ready:boolean,finalSeconds=false,revisit=false,affinity=0){
+    const chance=interest[mood]+.12*affinity;
     if(revisit && decided && now>=next && !duration) decided=false;
     if(finalSeconds && !closing){
       closing=true;
       // A last glance is possible even if the opening was missed.
-      if(!duration && random()<interest[mood]){
+      if(!duration && random()<chance){
         elapsed=-.25;
         duration=3.1;
         next=now+60000;
@@ -30,7 +31,7 @@ export function createSpectator(random=Math.random){
     }
     if(!decided){
       decided=true;
-      if(now>=next && random()<interest[mood]){
+      if(now>=next && random()<chance){
         elapsed=-.4-random()*1.3;
         duration=2.1+random()*2.6;
         next=now+60000;

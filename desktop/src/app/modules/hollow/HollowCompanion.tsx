@@ -10,6 +10,7 @@ import { createTemperament } from "./mood";
 import { createInitiative, invitePose } from "./initiative";
 import { outcomePose, watchDirection, watchPose } from "./outcome";
 import { observeSignals, spectatorModules, type Outcome } from "./signals";
+import { habits } from "./habits";
 import { createTracker } from "./tracking";
 import { createSpectator } from "./spectator";
 import { interaction } from "./interaction";
@@ -122,7 +123,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       }
       return invited;
     });
-    let silence=0;
+    let silence=0, activeFor=90;
     const attention=new AbortController();
     observeSignals(page,result=>{
       if(!stage || hidden || outcome || document.hidden || !document.hasFocus()) return;
@@ -134,6 +135,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       }
     },attention.signal);
     function interrupt(e?:Event){
+      if(e && e.type!=="scroll") activeFor=90;
       if(e?.target===target) return;
       silence=0;
       initiative.stop();
@@ -197,6 +199,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       frame=requestAnimationFrame(paint);
       const geometryChanged=dirty;
       if(!dirty && last && now-last<(reduced?100:32)) return;
+      const elapsed=last ? Math.min(1,(now-last)/1000) : 0;
       const seconds=last ? Math.min(.1,(now-last)/1000) : 0;
       const interacting=actions.update(seconds);
       const dt=interacting || watching || initiative.active ? 0 : seconds;
@@ -206,6 +209,10 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       canvas.hidden=hidden || (!bounds && !lastDraw.current);
       if(departure && !hidden) canvas.style.opacity="1";
       if(hidden || !bounds){initiative.stop();actions.cancel();target.hidden=true;return;}
+      if(!departure && route!=="fixed" && activeFor>0){
+        habits.spend(page,Math.min(activeFor,elapsed));
+        activeFor-=elapsed;
+      }
       clock+=dt;
       quiet+=dt;
       const signal=event.current;
@@ -331,7 +338,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       }
       watching=false;
       if(stage && !departure && !interacting){
-        const strength=spectator.tick(now,seconds,actions.mood,grounded && state!=="drowsy",closing,!closing && page!=="typing");
+        const strength=spectator.tick(now,seconds,actions.mood,grounded && state!=="drowsy",closing,!closing && page!=="typing",habits.affinity(page));
         if(strength){
           watching=true;
           const {eyes,head}=tracker.aim(stage,seconds);
