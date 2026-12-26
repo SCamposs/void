@@ -5,6 +5,7 @@ import { useHollow, type Tone } from "./preferences";
 import { Hollow, Wander, perimeter, type Pose } from "./runtime.js";
 import { dividers, surfaces } from "./dividers";
 import { follow, type Position } from "./follow";
+import { interaction } from "./interaction";
 import "./hollow.css";
 
 type Route = "main" | "mind" | "side" | "fixed";
@@ -73,6 +74,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
   followEnabled:boolean; page:ModuleId; route:Route; composer:boolean; tone:Tone; covered:boolean; reduced:boolean; activity:Activity;
 }) {
   const ref=useRef<HTMLCanvasElement>(null);
+  const hit=useRef<HTMLButtonElement>(null);
   const lastDraw=useRef<(Position & {page:ModuleId; travelling:boolean}) | null>(null);
   const event=useRef(activity);
   useEffect(()=>{ event.current=activity; },[activity]);
@@ -80,6 +82,8 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
     const canvas=ref.current!;
     const ctx=canvas.getContext("2d");
     if (!ctx || covered) return;
+    const target=hit.current!;
+    const actions=interaction(target,reduced);
     const previousDraw=lastDraw.current;
     let departure=followEnabled && previousDraw && (previousDraw.page!==page || previousDraw.travelling) ? previousDraw : null;
     let started=0;
@@ -135,13 +139,15 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
       frame=requestAnimationFrame(paint);
       const geometryChanged=dirty;
       if(!dirty && last && now-last<(reduced?100:32)) return;
-      const dt=last ? Math.min(.1,(now-last)/1000) : 0;
+      const seconds=last ? Math.min(.1,(now-last)/1000) : 0;
+      const greeting=actions.update(seconds);
+      const dt=greeting ? 0 : seconds;
       last=now;
       if(dirty) measure();
       // Keep the last painted frame during a lazy module load.
       canvas.hidden=hidden || (!bounds && !lastDraw.current);
       if(departure && !hidden) canvas.style.opacity="1";
-      if(hidden || !bounds) return;
+      if(hidden || !bounds){target.hidden=true;return;}
       clock+=dt;
       quiet+=dt;
       const signal=event.current;
@@ -182,7 +188,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
         if(riding){
           if(surface!==riding.id){
             retire();
-            canvas.hidden=true;
+            target.hidden=canvas.hidden=true;
             return;
           }
           y=riding.y;
@@ -206,7 +212,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
           changed=clock;
         }
         const state=reaction ? signal : pose;
-        if(reduced && !geometryChanged && canvas.dataset.state===state) return;
+        if(reduced && !greeting && !geometryChanged && canvas.dataset.state===state) return;
         canvas.dataset.state=state;
         weights=Hollow.blend(origin,Hollow.weights(pose),reduced?1:(clock-changed)/.42);
         motion=Hollow.motion(clock,weights,reduced);
@@ -240,10 +246,15 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
         location.x=Math.max(radius-dx,Math.min(window.innerWidth-radius-dx,location.x));
         location.y=Math.max(radius-dy,Math.min(window.innerHeight-radius-dy,location.y));
       }
+      if(greeting){
+        motion=actions.wave();
+        canvas.dataset.state="wave";
+      }
       lastDraw.current={...location,page,travelling:surface==="following"};
       const anchor=Hollow.draw(ctx!,location.size,motion,tone);
       canvas.dataset.surface=surface;
       canvas.style.opacity=String(opacity*(fading ? 1-(clock-recall)/.13 : Math.min(1,(clock-returned)/.16)));
+      actions.position(location,anchor,Number(canvas.style.opacity)>.6);
       canvas.style.transform="translate("+Math.round(location.x)+"px,"+Math.round(location.y)+"px) rotate("+location.angle+"rad) scaleX("+location.mirror+") translate(-50%,-"+anchor+"px)";
     }
     function input(e:Event){
@@ -270,6 +281,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
     sync();
     return ()=>{
       cancelAnimationFrame(frame);
+      actions.dispose();
       pointer?.dispose();
       observer.disconnect();
       resize.disconnect();
@@ -284,5 +296,8 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
       window.removeEventListener("resize",invalidate);
     };
   },[followEnabled,page,route,composer,tone,covered,reduced]);
-  return <canvas ref={ref} hidden={covered} className="void-hollow" data-route={route} data-tone={tone} aria-hidden="true"/>;
+  return <>
+    <canvas ref={ref} hidden={covered} className="void-hollow" data-route={route} data-tone={tone} aria-hidden="true"/>
+    <button ref={hit} hidden type="button" className="hollow-touch" aria-label="Greet Hollow"/>
+  </>;
 }

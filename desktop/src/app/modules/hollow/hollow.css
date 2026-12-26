@@ -24,3 +24,20 @@
   max-width: 1000px;
   padding: 24px 24px 0;
 }
+
+.hollow-touch {
+  position: fixed;
+  left: 0;
+  top: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 3;
+  user-select: none;
+}
+.hollow-touch:focus-visible {
+  outline: 1px solid #c3d3f2;
+  outline-offset: 3px;
+}
