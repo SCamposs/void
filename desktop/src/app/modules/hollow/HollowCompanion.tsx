@@ -500,6 +500,6 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
   },[bonding,learning,spectator,invitations,initiative,memory,followEnabled,page,route,composer,tone,covered,reduced]);
   return <>
     <canvas ref={ref} hidden={covered} className="void-hollow" data-route={route} data-tone={tone} aria-hidden="true"/>
-    <button ref={hit} hidden type="button" className="hollow-touch" aria-label="Greet Hollow" aria-description="Drag to move, or use arrow keys then Enter to place. Escape cancels."/>
+    <button ref={hit} hidden type="button" className="hollow-touch" aria-label="Greet Hollow" aria-keyshortcuts="P" aria-description="Hold the pointer or P to pet. Drag to move, or use arrow keys then Enter to place. Escape cancels."/>
   </>;
 }

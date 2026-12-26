@@ -1,4 +1,5 @@
 import { type createTemperament, carriedPose, settledPose, disposition, greetingDuration, greetingPose, type Mood } from "./mood";
+import {holdDelay,petPose,settleTime} from "./pet";
 import { answerPose } from "./initiative";
 import { Hollow } from "./runtime.js";
 import type { Seat } from "./landing";
@@ -18,6 +19,11 @@ export function interaction(button:HTMLButtonElement,reduced:boolean,
     baseMood=disposition(phase,curiosity,fatigue);
     mood=memory.current(baseMood);
   }
+  let pet:{time:number;release:number}|undefined;
+  let pressingKey=false, pressTime=0;
+  function releasePet(){
+    if(pet) pet.release=settleTime;
+  }
   let grip:{id:number;sx:number;sy:number;dx:number;dy:number;size:number}|undefined;
   let held:Position|undefined;
   let journey:ReturnType<typeof follow>|undefined;
@@ -32,10 +38,12 @@ export function interaction(button:HTMLButtonElement,reduced:boolean,
     greeting=greetingDuration(mood);
   }
   function down(e:PointerEvent){
-    if(!visible || keyboard || !e.isPrimary || e.button!==0 || grip) return;
+    if(!visible || pressingKey || keyboard || !e.isPrimary || e.button!==0 || grip) return;
     e.preventDefault();
     e.stopPropagation();
     const rect=button.getBoundingClientRect();
+    pressTime=0;
+    pet=undefined;
     grip={id:e.pointerId,sx:e.clientX,sy:e.clientY,size:visible.size,
       dx:rect.left+rect.width/2-e.clientX,dy:rect.top+rect.height/2-e.clientY};
     button.setPointerCapture(e.pointerId);
@@ -51,7 +59,8 @@ export function interaction(button:HTMLButtonElement,reduced:boolean,
     const y=Math.max(size,Math.min(innerHeight-size*.18,py));
     swing=Math.min(.32,Math.max(-.32,(x-(held?.x ?? x))*.025+swing*.7));
     if(!held){
-      contact(true);
+      if(!pet) contact(true);
+      pet=undefined;
       pickup=age;
       placedMood=mood;
     }
@@ -62,7 +71,8 @@ export function interaction(button:HTMLButtonElement,reduced:boolean,
   }
   function cancel(){
     const id=grip?.id;
-    keyboard=false;
+    pressingKey=keyboard=false;
+    pet=undefined;
     grip=held=journey=seat=undefined;
     greeting=0;
     delete button.dataset.held;
@@ -73,7 +83,8 @@ export function interaction(button:HTMLButtonElement,reduced:boolean,
     move(e);
     grip=undefined;
     delete button.dataset.held;
-    if(!held) greet();
+    if(pet) releasePet();
+    else if(!held) greet();
   }
   button.addEventListener("pointerdown",down,{signal});
   button.addEventListener("pointermove",move,{signal});
@@ -82,14 +93,20 @@ export function interaction(button:HTMLButtonElement,reduced:boolean,
   button.addEventListener("lostpointercapture",()=>{if(grip) cancel();},{signal});
   button.addEventListener("click",e=>{
     e.stopPropagation();
-    if(e.detail===0) greet();
+    if(e.detail===0 && !pressingKey && !grip){pet=undefined;greet();}
   },{signal});
   window.addEventListener("blur",cancel,{signal});
   window.addEventListener("keydown",e=>{
-    if(e.key==="Escape" && (grip || keyboard || seat || journey)){
+    if(e.key==="Escape" && (grip || pressingKey || pet || keyboard || seat || journey)){
       e.preventDefault();e.stopPropagation();cancel();return;
     }
     if(e.target!==button || !visible || grip) return;
+    if(e.code==="KeyP" && !keyboard && !e.ctrlKey && !e.altKey && !e.metaKey){
+      e.preventDefault();e.stopPropagation();
+      if(!e.repeat){pressingKey=true;pressTime=0;pet=undefined;}
+      return;
+    }
+    if(pressingKey) return;
     const dir:Record<string,number[]>={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
     if(Object.prototype.hasOwnProperty.call(dir,e.key)){
       e.preventDefault();e.stopPropagation();
@@ -104,18 +121,36 @@ export function interaction(button:HTMLButtonElement,reduced:boolean,
     }
   },{capture:true,signal});
 
-  button.addEventListener("blur",()=>{if(keyboard) cancel();},{signal});
+  window.addEventListener("keyup",e=>{
+    if(e.code!=="KeyP" || !pressingKey) return;
+    pressingKey=false;
+    releasePet();
+  },{signal});
+  button.addEventListener("blur",()=>{if(keyboard || pressingKey) cancel();},{signal});
   function update(seconds:number){
     memory.tick(seconds);
+    if((grip || pressingKey) && !held && !journey && !pet){
+      pressTime+=seconds;
+      if(pressTime>=holdDelay){
+        contact();
+        greeting=0;
+        pet={time:0,release:Infinity};
+      }
+    }
+    if(pet){
+      pet.time+=seconds;
+      pet.release-=seconds;
+      if(pet.release<=0) pet=undefined;
+    }
     greeting=Math.max(0,greeting-seconds);
-    if(!greeting && !held && !journey) mood=seat ? placedMood : memory.current(baseMood);
+    if(!pet && !greeting && !held && !journey) mood=seat ? placedMood : memory.current(baseMood);
     age+=seconds;
     swing*=Math.exp(-seconds*7);
-    if(!grip && !greeting){
+    if(!grip && !pressingKey && !pet && !greeting){
       if(journey) elapsed+=seconds;
       else if(seat) resting-=seconds;
     }
-    return !!(grip || held || journey || seat || greeting>0);
+    return !!(grip || pressingKey || pet || held || journey || seat || greeting>0);
   }
   function override(base:Position,nearest:(p:Position)=>Seat){
     if(held && !grip && !keyboard){
@@ -141,6 +176,10 @@ export function interaction(button:HTMLButtonElement,reduced:boolean,
       const u=elapsed/journey.duration;
       location.angle+=(seat ?? base).angle*u*u*(3-2*u);
       return {location,motion:Hollow.motion(age,Hollow.weights("idle")),state:seat?"landing":"returning"};
+    }
+    if(pet){
+      const release=Math.min(1,pet.release/settleTime);
+      return {location:seat ?? base,surface:seat?.id,state:"pet",motion:petPose(mood,pet.time,release,reduced)};
     }
     if(greeting){
       const reply=answering && !reduced;
@@ -168,5 +207,5 @@ export function interaction(button:HTMLButtonElement,reduced:boolean,
     cancel();
     button.hidden=true;
   }
-  return {observe,get pressing(){return !!grip && !held;},get mood(){return mood;},update,override,position,cancel,layoutChanged,dispose};
+  return {observe,get pressing(){return (!!grip || pressingKey) && !held;},get mood(){return mood;},update,override,position,cancel,layoutChanged,dispose};
 }
