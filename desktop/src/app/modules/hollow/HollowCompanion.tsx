@@ -7,6 +7,7 @@ import { dividers, surfaces } from "./dividers";
 import { follow, type Position } from "./follow";
 import { landing } from "./landing";
 import { createTemperament } from "./mood";
+import { createInitiative, invitePose } from "./initiative";
 import { interaction } from "./interaction";
 import "./hollow.css";
 
@@ -77,6 +78,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
 }) {
   const ref=useRef<HTMLCanvasElement>(null);
   const [memory]=useState(createTemperament);
+  const [initiative]=useState(createInitiative);
   const hit=useRef<HTMLButtonElement>(null);
   const lastDraw=useRef<(Position & {page:ModuleId; travelling:boolean}) | null>(null);
   const event=useRef(activity);
@@ -96,6 +98,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
     let bounds:Bounds|null=null, agent:ReturnType<typeof Wander.create>|undefined;
     let frame=0, last=0, clock=0, quiet=0, writing=0, reaction=0, previous=event.current;
     const actions=interaction(target,reduced,memory,()=>{
+      initiative.stop();
       if(!roaming) quiet=0;
       if(agent && ["sleep","drowsy"].includes(agent.view().phase)){
         agent.listen(true);
@@ -152,13 +155,13 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
       if(!dirty && last && now-last<(reduced?100:32)) return;
       const seconds=last ? Math.min(.1,(now-last)/1000) : 0;
       const interacting=actions.update(seconds);
-      const dt=interacting ? 0 : seconds;
+      const dt=interacting || initiative.active ? 0 : seconds;
       last=now;
       if(dirty) measure();
       // Keep the last painted frame during a lazy module load.
       canvas.hidden=hidden || (!bounds && !lastDraw.current);
       if(departure && !hidden) canvas.style.opacity="1";
-      if(hidden || !bounds){actions.cancel();target.hidden=true;return;}
+      if(hidden || !bounds){initiative.stop();actions.cancel();target.hidden=true;return;}
       clock+=dt;
       quiet+=dt;
       const signal=event.current;
@@ -265,6 +268,20 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
         const light=actions.mood==="playful" ? .36 : actions.mood==="curious" ? .16 : 0;
         motion.curiosity=Math.max(light,motion.curiosity ?? 0);
       }
+      const state=canvas.dataset.state;
+      const available=!reduced && !interacting && !busy && !reaction && !writing && !departure &&
+        page!=="typing" && page!=="orbit" && page!=="stacker" && quiet>=8;
+      const grounded=state==="idle" || state==="look" || state==="drowsy" ||
+        (state==="walk" && !motion.walk?.air && !motion.walk?.gaze && (motion.walk?.turn ?? 0)<.001 && opacity===1);
+      const invitation=initiative.tick(seconds,actions.mood,available,grounded);
+      if(invitation){
+        const {pose:gesture,hop}=invitePose(invitation.mood,invitation.time);
+        motion=gesture;
+        location.x+=Math.sin(angle)*hop*size/32;
+        location.y-=Math.cos(angle)*hop*size/32;
+        canvas.dataset.mood=invitation.mood;
+        canvas.dataset.state="invite";
+      }
       const override=actions.override(location,p=>landing(p,bounds!,ledges,route==="fixed"));
       if(override){
         location=override.location;
@@ -304,6 +321,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
     sync();
     return ()=>{
       cancelAnimationFrame(frame);
+      initiative.stop();
       actions.dispose();
       pointer?.dispose();
       observer.disconnect();
@@ -318,7 +336,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
       window.removeEventListener("blur",sync);
       window.removeEventListener("resize",invalidate);
     };
-  },[memory,followEnabled,page,route,composer,tone,covered,reduced]);
+  },[initiative,memory,followEnabled,page,route,composer,tone,covered,reduced]);
   return <>
     <canvas ref={ref} hidden={covered} className="void-hollow" data-route={route} data-tone={tone} aria-hidden="true"/>
     <button ref={hit} hidden type="button" className="hollow-touch" aria-label="Greet Hollow" aria-description="Drag to move, or use arrow keys then Enter to place. Escape cancels."/>

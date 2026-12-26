@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+import {createInitiative,invitePose,invitationLength} from "../app/modules/hollow/initiative";
+
+describe("Hollow invitations",()=>{
+  it("waits for safe footing and keeps the initial mood",()=>{
+    const plan=createInitiative(()=>0);
+    expect(plan.tick(20,"curious",true,false)).toBeUndefined();
+    expect(plan.tick(.1,"curious",true,true)?.mood).toBe("curious");
+    expect(plan.tick(.5,"calm",true,true)?.mood).toBe("curious");
+    expect(plan.tick(invitationLength,"calm",true,true)).toBeUndefined();
+  });
+  it("uses distinct movements while preserving the resting anchor",()=>{
+    const gestures=(["calm","curious","playful","sleepy"] as const).map(mood=>{
+      expect(invitePose(mood,0).hop).toBe(0);
+      expect(invitePose(mood,invitationLength).hop).toBeCloseTo(0);
+      return invitePose(mood,.5).pose.angle;
+    });
+    expect(new Set(gestures).size).toBe(4);
+  });
+});
