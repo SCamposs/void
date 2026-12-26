@@ -4,6 +4,7 @@ import { useMindStore } from "../mind/store";
 import { useHollow, type Tone } from "./preferences";
 import { Hollow, Wander, perimeter, type Pose } from "./runtime.js";
 import { dividers, surfaces } from "./dividers";
+import { follow, type Position } from "./follow";
 import "./hollow.css";
 
 type Route = "main" | "mind" | "side" | "fixed";
@@ -36,11 +37,11 @@ export function HollowCompanion({page,covered}: {page: ModuleId; covered: boolea
   const side = page==="stacker" || page==="typing" || page==="orbit";
   const route: Route = reduced || scope==="fixed" ? "fixed" : compact ? (composer ? "fixed" : "side") :
     composer ? "mind" : side ? "side" : "main";
-  return <Companion key={page} {...{route,composer,tone,covered,reduced,activity}} />;
+  return <Companion {...{page,route,composer,tone,covered,reduced,activity}} />;
 }
 
 // Use the actual edges of the shell. No collision or layout reads during ordinary animation.
-function locate(root: Element, route: Route, composer: boolean): Bounds | null {
+function locate(root: Element, route: Route, composer: boolean, page:ModuleId): Bounds | null {
   const main = root.querySelector(".void-main")!;
   if (main.querySelector(".module-loading")) return null;
   const bar = root.querySelector(".titlebar-drag-space")!.getBoundingClientRect();
@@ -56,28 +57,32 @@ function locate(root: Element, route: Route, composer: boolean): Bounds | null {
   if (route==="main") {
     const area = main.getBoundingClientRect();
     return {left:area.left+2,top:area.top+2,width:area.width-4,height:area.height-12,
-      dock:area.width*.75,size:36};
+      dock:area.width*(page==="library" ? .43 : page==="settings" ? .60 : page==="mind" ? .68 : .75),size:36};
   }
   if (route==="side") {
     const nav = root.querySelector(".void-sidebar nav")!.getBoundingClientRect();
     const bottom = root.querySelector(".sidebar-search")!.getBoundingClientRect().top-11;
     if (bottom-nav.bottom>=116 && nav.width>=128)
       return {left:nav.left,top:nav.bottom+8,width:nav.width,height:bottom-nav.bottom-8,
-        dock:nav.width*.62,size:32};
+        dock:nav.width*(page==="typing" ? .43 : page==="stacker" ? .69 : .56),size:32};
   }
   return fallback;
 }
 
-function Companion({route,composer,tone,covered,reduced,activity}: {
-  route:Route; composer:boolean; tone:Tone; covered:boolean; reduced:boolean; activity:Activity;
+function Companion({page,route,composer,tone,covered,reduced,activity}: {
+  page:ModuleId; route:Route; composer:boolean; tone:Tone; covered:boolean; reduced:boolean; activity:Activity;
 }) {
   const ref=useRef<HTMLCanvasElement>(null);
+  const lastDraw=useRef<(Position & {page:ModuleId}) | null>(null);
   const event=useRef(activity);
   useEffect(()=>{ event.current=activity; },[activity]);
   useEffect(()=>{
     const canvas=ref.current!;
     const ctx=canvas.getContext("2d");
     if (!ctx || covered) return;
+    const previousDraw=lastDraw.current;
+    let departure=previousDraw && previousDraw.page!==page && route!=="fixed" ? previousDraw : null;
+    let journey:ReturnType<typeof follow>|undefined;
     const pointer = route === "fixed" ? undefined : Hollow.pointer();
     const root=canvas.closest(".void-app")!;
     let bounds:Bounds|null=null, agent:ReturnType<typeof Wander.create>|undefined;
@@ -107,7 +112,7 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
         observed=items;
       }
       hidden=Boolean(document.querySelector('[role="dialog"],[role="alertdialog"],[role="listbox"],.void-dialog-backdrop,:fullscreen'));
-      const box=locate(root,route,composer);
+      const box=locate(root,route,composer,page);
       const next = box && route==="main" ? dividers(root,box) : [];
       const changed = JSON.stringify(next)!==JSON.stringify(ledges);
       if(!box || !bounds || box.width!==bounds.width || box.height!==bounds.height || box.dock!==bounds.dock){
@@ -132,7 +137,7 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
       const dt=last ? Math.min(.1,(now-last)/1000) : 0;
       last=now;
       if(dirty) measure();
-      canvas.hidden=hidden || !bounds;
+      canvas.hidden=hidden || (!bounds && !departure);
       if(hidden || !bounds) return;
       clock+=dt;
       quiet+=dt;
@@ -147,6 +152,7 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
       const busy=signal==="think" || signal==="reply";
       if(busy) quiet=0;
       const {left,top,width,height,dock,size}=bounds;
+      if(departure && !journey) journey=follow(departure,{x:left+dock,y:top+height,size});
       let opacity=1, surface="dock";
       let x=dock,y=height,angle=0,mirror=1;
       let motion: ReturnType<typeof Hollow.motion>;
@@ -196,11 +202,20 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
         motion=Hollow.motion(clock,weights,reduced);
         if(reaction && signal==="error") motion.angle=.22;
       }
-      pointer?.glance(motion, left + x, top + y, angle, mirror, size, dt);
-      const anchor=Hollow.draw(ctx!,size,motion,tone);
+      let location:Position={x:left+x,y:top+y,angle,mirror,size};
+      if(journey && clock<journey.duration){
+        location=journey.at(clock);
+        surface="following";
+      } else {
+        departure=null;
+        journey=undefined;
+        pointer?.glance(motion,location.x,location.y,angle,mirror,size,dt);
+      }
+      lastDraw.current={...location,page};
+      const anchor=Hollow.draw(ctx!,location.size,motion,tone);
       canvas.dataset.surface=surface;
       canvas.style.opacity=String(opacity*(fading ? 1-(clock-recall)/.13 : Math.min(1,(clock-returned)/.16)));
-      canvas.style.transform="translate("+Math.round(left+x)+"px,"+Math.round(top+y)+"px) rotate("+angle+"rad) scaleX("+mirror+") translate(-50%,-"+anchor+"px)";
+      canvas.style.transform="translate("+Math.round(location.x)+"px,"+Math.round(location.y)+"px) rotate("+location.angle+"rad) scaleX("+location.mirror+") translate(-50%,-"+anchor+"px)";
     }
     function input(e:Event){
       if(e.target instanceof HTMLTextAreaElement && e.target.closest(".mind-composer")){
@@ -239,6 +254,6 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
       window.removeEventListener("blur",sync);
       window.removeEventListener("resize",invalidate);
     };
-  },[route,composer,tone,covered,reduced]);
+  },[page,route,composer,tone,covered,reduced]);
   return <canvas ref={ref} hidden={covered} className="void-hollow" data-route={route} data-tone={tone} aria-hidden="true"/>;
 }
