@@ -1,5 +1,7 @@
 import {expect,it} from "vitest";
-import {isRecord,outcomePose,stackerOutcome} from "../app/modules/hollow/outcome";
+import {outcomePose} from "../app/modules/hollow/outcome";
+import {isRecord,fastAndClean} from "../app/modules/typing/milestones";
+import {stackerOutcome,scoringRun} from "../app/modules/stacker/milestones";
 import {createSpectator} from "../app/modules/hollow/spectator";
 
 it("requires a previous comparable result and a strict improvement",()=>{
@@ -27,4 +29,34 @@ it("distinguishes sprint victory from topping out even at 40 endless lines",()=>
   expect(outcomePose("clear",1.24)?.hop).toBeGreaterThan(3);
   expect(outcomePose("game-over",.8)?.hop).toBe(0);
   expect(outcomePose("game-over",.8)?.pose.lift).toBeLessThan(0);
+});
+
+it("notices a sustained clean burst and rejects corrected or slow input",()=>{
+  const words=Array.from({length:5},(_,i)=>({startedAtMs:i*700,submittedAtMs:i*700+700,correctCharacters:5,isCorrectWord:true,corrections:0}));
+  expect(fastAndClean(words)).toBe(true);
+  expect(fastAndClean(words.slice(1))).toBe(false);
+  words[1].corrections=1;
+  expect(fastAndClean(words)).toBe(false);
+  words[1].corrections=0;
+  words[4].submittedAtMs=5000;
+  expect(fastAndClean(words)).toBe(false);
+});
+
+it("requires a chain and rate limits surprise",()=>{
+  expect(scoringRun(1,2000)).toBe(false);
+  expect(scoringRun(2,1200)).toBe(true);
+  expect(scoringRun(4,700)).toBe(true);
+  const s=createSpectator(()=>.99);
+  s.notice(10);
+  expect(s.impressed).toBe(true);
+  s.tick(4000,4,"calm",true);
+  s.notice(5000);
+  expect(s.impressed).toBe(false);
+});
+
+it("allows another quiet look at Orbit after a minute",()=>{
+  const s=createSpectator(()=>0);
+  s.tick(0,4,"calm",true,false,true);
+  expect(s.tick(30000,1,"calm",true,false,true)).toBe(0);
+  expect(s.tick(61000,1,"calm",true,false,true)).toBe(1);
 });

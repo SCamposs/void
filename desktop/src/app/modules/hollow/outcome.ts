@@ -1,18 +1,6 @@
 import { Hollow } from "./runtime.js";
 
-export type Outcome="record"|"clear"|"game-over";
-
-export function stackerOutcome(mode:string,lines:number){
-  return mode==="sprint" && lines>=40 ? "clear" : "game-over";
-}
-
-export function reportOutcome(result:Outcome){
-  window.dispatchEvent(new CustomEvent("void:hollow-outcome",{detail:result}));
-}
-
-export function isRecord(wpm:number,best:number,priorRuns:number){
-  return priorRuns>0 && wpm>best;
-}
+import type {Outcome} from "./signals";
 
 export function outcomePose(result:Outcome,time:number){
   const t=time/1.65;
@@ -40,4 +28,22 @@ export function outcomePose(result:Outcome,time:number){
   pose.angle-=.23*strength;
   pose.gesture=-2*strength;
   return {pose,hop:6*jump,state:result};
+}
+
+export function watchPose(motion:ReturnType<typeof Hollow.motion>,u:number,v:number,strength:number,impressed:boolean){
+  motion.watch={x:u,y:v};
+  motion.angle+=.22*u;
+  motion.curiosity=.72*strength;
+  if(motion.walk){
+    motion.walk.lean=(motion.walk.lean ?? 0)+.48*u;
+    motion.walk.focus=Math.max(motion.walk.focus,strength);
+  }
+  if(impressed){
+    motion.curiosity=strength;
+    motion.wake=.78*strength;
+    motion.angle-=.18*u;
+    motion.arc+=.38*strength;
+    return 2.5*strength;
+  }
+  return 0;
 }

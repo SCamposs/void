@@ -8,7 +8,8 @@ import { follow, type Position } from "./follow";
 import { landing } from "./landing";
 import { createTemperament } from "./mood";
 import { createInitiative, invitePose } from "./initiative";
-import { outcomePose, type Outcome } from "./outcome";
+import { outcomePose, watchPose } from "./outcome";
+import { observeSignals, spectatorModules, type Outcome } from "./signals";
 import { createSpectator } from "./spectator";
 import { interaction } from "./interaction";
 import "./hollow.css";
@@ -41,7 +42,7 @@ export function HollowCompanion({page,covered}: {page: ModuleId; covered: boolea
   });
   if (scope==="off" || (scope==="mind" && page!=="mind")) return null;
   const composer = ready && page==="mind";
-  const side = page==="stacker" || page==="typing" || page==="orbit";
+  const side = spectatorModules.has(page);
   const route: Route = reduced || scope==="fixed" ? "fixed" : compact ? (composer ? "fixed" : "side") :
     composer ? "mind" : side ? "side" : "main";
   return <Companion initiative={initiative} invitations={invitations} followEnabled={scope==="all" && !reduced} {...{page,route,composer,tone,covered,reduced,activity}} />;
@@ -120,15 +121,15 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
     });
     let silence=0;
     const attention=new AbortController();
-    window.addEventListener("void:hollow-outcome",e=>{
-      const result=(e as CustomEvent<Outcome>).detail;
-      if(!watching || outcome || canvas.dataset.state!=="watch" || document.hidden || !document.hasFocus()) return;
-      if((page==="typing" && result==="record") ||
-        (page==="stacker" && (result==="clear" || result==="game-over"))){
+    observeSignals(page,result=>{
+      if(!stage || hidden || outcome || document.hidden || !document.hasFocus()) return;
+      if(result==="impressed"){
+        if(!departure && !actions.pressing) spectator.notice(performance.now());
+      } else if(watching && (canvas.dataset.state==="watch" || canvas.dataset.state==="impressed")){
         outcome={result,time:0};
         spectator.cancel();
       }
-    },{signal:attention.signal});
+    },attention.signal);
     function interrupt(e?:Event){
       if(e?.target===target) return;
       silence=0;
@@ -309,7 +310,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       }
       const state=canvas.dataset.state;
       const free=invitations && !reduced && !busy && !reaction && !writing && !departure &&
-        page!=="typing" && page!=="orbit" && page!=="stacker";
+        !spectatorModules.has(page);
       silence=free && !interacting ? silence+seconds : 0;
       const available=silence>=8 && quiet>=8;
       const grounded=state==="idle" || state==="look" || state==="drowsy" ||
@@ -326,7 +327,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       }
       watching=false;
       if(stage && !departure && !interacting){
-        const strength=spectator.tick(now,seconds,actions.mood,grounded && state!=="drowsy",closing);
+        const strength=spectator.tick(now,seconds,actions.mood,grounded && state!=="drowsy",closing,!closing && page!=="typing");
         if(strength){
           watching=true;
           const dx=stage.left+stage.width/2-location.x;
@@ -334,14 +335,10 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
           const scale=strength/Math.max(1,Math.hypot(dx,dy));
           const u=mirror*(dx*Math.cos(angle)+dy*Math.sin(angle))*scale;
           const v=(dy*Math.cos(angle)-dx*Math.sin(angle))*scale;
-          motion.watch={x:u,y:v};
-          motion.angle+=.22*u;
-          motion.curiosity=.72*strength;
-          if(motion.walk){
-            motion.walk.lean=(motion.walk.lean ?? 0)+.48*u;
-            motion.walk.focus=Math.max(motion.walk.focus,strength);
-          }
-          canvas.dataset.state="watch";
+          const lift=watchPose(motion,u,v,strength,spectator.impressed);
+          location.x+=Math.sin(angle)*lift;
+          location.y-=Math.cos(angle)*lift;
+          canvas.dataset.state=spectator.impressed ? "impressed" : "watch";
         }
       }
       if(outcome){

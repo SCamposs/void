@@ -8,7 +8,8 @@ import { confirmTypingWord, creditedCharacters, finishTypingRun, newTypingRun, u
 import { generateWordSequence, type TypingLanguage, type TypingVocabulary } from "./words";
 import { TypingResults } from "./TypingResults";
 import { TypingAudio } from "./audio";
-import { isRecord, reportOutcome } from "../hollow/outcome";
+import { reportSignal } from "../hollow/signals";
+import { isRecord, fastAndClean } from "./milestones";
 import "./typing.css";
 
 type Duration = 15 | 30 | 60 | 120;
@@ -109,7 +110,7 @@ export function TypingModule() {
   // Notify before the next paint removes the spectator's view of the field.
   useLayoutEffect(() => {
     if (run.finished && !recorded.current && isRecord(computeLiveWpm(score, duration), best, selectedSessions.length))
-      reportOutcome("record");
+      reportSignal("typing","record");
   }, [run.finished, score, duration, best, selectedSessions.length]);
   useEffect(() => {
     if (!run.finished || recorded.current) return;
@@ -161,6 +162,7 @@ export function TypingModule() {
     if (!next.finished && next.index >= next.words.length - 40) next = { ...next,
       words: [...next.words, ...generateWordSequence(200, language, vocabulary, practiceWords)] };
     commit(next);
+    if (!next.finished && fastAndClean(next.traces)) reportSignal("typing","impressed");
     if (!next.finished) play(next.traces[next.traces.length - 1]?.isCorrectWord ? "space" : "error");
   };
 
