@@ -247,7 +247,7 @@ const Wander = (() => {
     }
     const range=(low,high)=>low+random()*(high-low)
     function choose() {
-      const choices=links[node]
+      const choices=network.through?.(node) ? links[node].filter(e=>e.to!==previous) : links[node]
       const scores=choices.map(edge=>
         (edge.to===previous ? .16 : 1)/(1+visits[edge.to]*2*curiosity)*
         (sheltered(edge.to) ? 1.4 : 1)/(1+edge.duration*fatigue*.45))
@@ -265,10 +265,11 @@ const Wander = (() => {
       visits[node]++
       fatigue=Math.min(1,fatigue+duration*range(.055,.1)+.055)
       curiosity=Math.max(0,curiosity-range(.12,.34))
+      if(network.through?.(node)) return choose()
       const shelter=sheltered(node) ? .13 : 0
       const stopChance=Math.min(1,.18+.42*(1-curiosity)+.36*fatigue+shelter)
       nap=fatigue>=1 || (fatigue>.42 && random()<fatigue**2+shelter)
-      if(nap || random()<stopChance) enter('sit',.65)
+      if(network.seat?.(node) || nap || random()<stopChance) enter('sit',.65)
       else if(random()<.45) enter('look',range(.9,2.6))
       else choose()
     }
@@ -350,7 +351,7 @@ const Wander = (() => {
   return {create}
 })()
 // Coordinates are relative to the host's measured safe rectangle. Start on its lower edge.
-function perimeter(width,height,dock,size) {
+function perimeter(width,height,dock,size,ledges=[]) {
   const radius=size
   const horizontal=width-2*radius
   const vertical=height-2*radius
@@ -390,7 +391,24 @@ function perimeter(width,height,dock,size) {
     links[i].push({to:j,duration,sign:1,sample:t=>sample(start+t*speed)})
     links[j].push({to:i,duration,sign:-1,sample:t=>sample(end-t*speed)})
   })
-  return {stops,links,point:sample(stops[0]),sheltered:i=>i===0||i===5,
+  // Each measured divider has a landing and a sheltered seat. The eclipse
+  // keeps the crossing invisible when content separates two safe surfaces.
+  const seats=new Set()
+  for(const {left,right,y,id} of ledges) {
+    const start=links.length, end=start+1
+    const onLine=x=>({x,y,angle:0,air:0,turn:0,label:id})
+    const base=sample(stops[0])
+    const crossing=t=>({...(t<.4 ? base : onLine(left)),opacity:Math.abs(1-t/.4)})
+    const duration=(right-left)/speed
+    stops.push(left,right)
+    seats.add(end)
+    links[0].splice(1,0,{to:start,duration:.8,sign:1,sample:crossing})
+    links.push([{to:0,duration:.8,sign:-1,sample:t=>crossing(.8-t)},
+      {to:end,duration,sign:1,sample:t=>onLine(left+t*speed)}],
+      [{to:start,duration,sign:-1,sample:t=>onLine(right-t*speed)}])
+  }
+  return {stops,links,point:sample(stops[0]),sheltered:i=>i===0||i===5||seats.has(i),
+    seat:i=>seats.has(i),through:i=>i>=6 && !seats.has(i),
     stridesPerSecond:speed/(size*8.6/16)}
 }
 export { Hollow, Wander, perimeter }

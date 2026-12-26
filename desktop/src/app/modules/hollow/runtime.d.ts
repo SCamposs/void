@@ -11,12 +11,13 @@ export const Hollow: {
   draw(context: CanvasRenderingContext2D, size: number, pose: Motion, tone?: "mood" | "violet"): number;
 };
 interface Network { readonly stops: number[] }
-export function perimeter(width: number, height: number, dock: number, size: number): Network;
+export type Ledge = { left: number; right: number; y: number; id: string };
+export function perimeter(width: number, height: number, dock: number, size: number, ledges?: Ledge[]): Network;
 export const Wander: {
   create(random: () => number, network: Network): {
     tick(dt: number): void;
     view(): {
-      point: { x: number; y: number; angle: number };
+      point: { x: number; y: number; angle: number; label: string; opacity?: number };
       pose: Motion;
       mirror: number;
       phase: string;

@@ -92,3 +92,27 @@ for (const direction of [1, -1]) {
     }
   });
 }
+
+for (const [name,selector,pattern] of [
+  ["Home",".home-destination",/^home-/],
+  ["Library",".library-header",/^library$/],
+  ["Settings","[data-hollow-panel]",/^settings$/],
+] as const) {
+  test("Hollow walks and sits on a real divider in "+name, async ({page})=>{
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    await page.addInitScript(()=>{Math.random=()=>.5;});
+    await page.goto("/");
+    await page.getByRole("button",{name:"Skip Intro"}).click();
+    if(name!=="Home") await page.getByRole("navigation").getByRole("button",{name,exact:true}).click();
+    const canvas=page.locator(".void-hollow");
+    await expect(canvas).toHaveAttribute("data-surface",pattern,{timeout:11500});
+    await expect(canvas).toHaveAttribute("data-state","walk");
+    await expect(canvas).toHaveAttribute("data-state","idle",{timeout:8000});
+    const id=await canvas.getAttribute("data-surface");
+    const row=page.locator(selector).nth(name==="Home" ? Number(id!.split("-")[1]) : 0);
+    const box=(await canvas.boundingBox())!, line=(await row.boundingBox())!;
+    expect(Math.abs(box.y+33-(line.y+line.height-1))).toBeLessThan(.6);
+    expect(box.x).toBeGreaterThan(line.x);
+    expect(box.x+box.width).toBeLessThan(line.x+line.width);
+  });
+}

@@ -3,7 +3,7 @@ import { useHollow } from "./preferences";
 
 export function HollowSettings() {
   const {scope,tone,change} = useHollow();
-  return <section className="border border-[var(--border)] p-4">
+  return <section data-hollow-panel="" className="border border-[var(--border)] p-4">
     <h2 className="font-medium">Hollow</h2>
     <p className="mt-2 text-xs text-[var(--muted)]">Choose where Hollow explores when idle. Reduced motion keeps him seated.</p>
     <div className="mt-4 flex flex-wrap gap-4 text-sm">

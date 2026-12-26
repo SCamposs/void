@@ -3,6 +3,7 @@ import type { ModuleId } from "../../store/appStore";
 import { useMindStore } from "../mind/store";
 import { useHollow, type Tone } from "./preferences";
 import { Hollow, Wander, perimeter, type Pose } from "./runtime.js";
+import { dividers, surfaces } from "./dividers";
 import "./hollow.css";
 
 type Route = "main" | "mind" | "side" | "fixed";
@@ -87,10 +88,11 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
     const resize=new ResizeObserver(invalidate);
     const observer=new MutationObserver(invalidate);
     observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["inert","open"]});
+    let ledges: ReturnType<typeof dividers> = [];
     let observed:Element[]=[];
     function measure(){
       dirty=false;
-      const items=Array.from(root.querySelectorAll(".void-main,.void-sidebar,.mind-composer,.mind-conversation,.titlebar-drag-space,.sidebar-search"));
+      const items=Array.from(root.querySelectorAll(".void-main,.void-sidebar,.mind-composer,.mind-conversation,.titlebar-drag-space,.sidebar-search,"+surfaces));
       if(items.length!==observed.length || items.some((item,i)=>item!==observed[i])){
         resize.disconnect();
         items.forEach(el=>resize.observe(el));
@@ -98,7 +100,10 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
       }
       hidden=Boolean(document.querySelector('[role="dialog"],[role="alertdialog"],[role="listbox"],.void-dialog-backdrop,:fullscreen'));
       const box=locate(root,route,composer);
-      if(!box || !bounds || box.width!==bounds.width || box.height!==bounds.height || box.dock!==bounds.dock){
+      const next = box && route==="main" ? dividers(root,box) : [];
+      const changed = JSON.stringify(next)!==JSON.stringify(ledges);
+      ledges=next;
+      if(changed || !box || !bounds || box.width!==bounds.width || box.height!==bounds.height || box.dock!==bounds.dock){
         agent=undefined;
         roaming=false;
         recall=-1;
@@ -128,6 +133,7 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
       const busy=signal==="think" || signal==="reply";
       if(busy) quiet=0;
       const {left,top,width,height,dock,size}=bounds;
+      let opacity=1, surface="dock";
       let x=dock,y=height,angle=0,mirror=1;
       let motion: ReturnType<typeof Hollow.motion>;
       const canWalk=route!=="fixed" && width>=size*4 && height>=size*3 &&
@@ -136,11 +142,13 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
       if(roaming && !explore && recall<0) recall=clock;
       const fading=recall>=0 && clock-recall<.13;
       if(explore || fading){
-        agent??=Wander.create(Math.random,perimeter(width,height,dock,size));
+        agent??=Wander.create(Math.random,perimeter(width,height,dock,size,ledges));
         roaming=true;
         if(!fading) agent.tick(dt);
         const view=agent.view();
         ({x,y,angle}=view.point);
+        opacity=view.point.opacity ?? 1;
+        surface=view.point.label;
         mirror=view.mirror;
         motion=view.pose;
         motion.curiosity=view.curiosity*(view.phase==="look" ? .48 : .12);
@@ -168,7 +176,8 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
       }
       pointer?.glance(motion, left + x, top + y, angle, mirror, size, dt);
       const anchor=Hollow.draw(ctx!,size,motion,tone);
-      canvas.style.opacity=String(fading ? 1-(clock-recall)/.13 : Math.min(1,(clock-returned)/.16));
+      canvas.dataset.surface=surface;
+      canvas.style.opacity=String(opacity*(fading ? 1-(clock-recall)/.13 : Math.min(1,(clock-returned)/.16)));
       canvas.style.transform="translate("+Math.round(left+x)+"px,"+Math.round(top+y)+"px) rotate("+angle+"rad) scaleX("+mirror+") translate(-50%,-"+anchor+"px)";
     }
     function input(e:Event){
@@ -183,6 +192,7 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
       dirty=true;
       if(!document.hidden && document.hasFocus()) frame=requestAnimationFrame(paint);
     }
+    document.addEventListener("scroll",invalidate,true);
     document.addEventListener("input",input);
     document.addEventListener("visibilitychange",sync);
     window.addEventListener("focus",sync);
@@ -194,6 +204,7 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
       pointer?.dispose();
       observer.disconnect();
       resize.disconnect();
+      document.removeEventListener("scroll",invalidate,true);
       document.removeEventListener("input",input);
       document.removeEventListener("visibilitychange",sync);
       window.removeEventListener("focus",sync);
