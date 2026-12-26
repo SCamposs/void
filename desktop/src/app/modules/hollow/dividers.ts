@@ -14,6 +14,7 @@ export function dividers(root:Element, frame:Frame): Ledge[] {
   });
   const main=root.querySelector(".void-main")!.getBoundingClientRect();
   for(const [index,el] of Array.from(root.querySelectorAll(surfaces)).entries()){
+    if(el.matches(":focus-within")) continue;
     const panel=el.hasAttribute("data-hollow-panel");
     const row=el.getBoundingClientRect();
     const y=Math.round(row.bottom-1);

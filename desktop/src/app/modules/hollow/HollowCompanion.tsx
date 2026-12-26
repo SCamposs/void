@@ -89,10 +89,18 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
     const observer=new MutationObserver(invalidate);
     observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["inert","open"]});
     let ledges: ReturnType<typeof dividers> = [];
+    let riding: {id:string;y:number}|undefined;
+    function retire(){
+      if(roaming) returned=clock;
+      riding=agent=undefined;
+      roaming=false;
+      recall=-1;
+      quiet=0;
+    }
     let observed:Element[]=[];
     function measure(){
       dirty=false;
-      const items=Array.from(root.querySelectorAll(".void-main,.void-sidebar,.mind-composer,.mind-conversation,.titlebar-drag-space,.sidebar-search,"+surfaces));
+      const items=Array.from(root.querySelectorAll(".home-destination span,.library-header > div,[data-hollow-panel] button,.void-main,.void-sidebar,.mind-composer,.mind-conversation,.titlebar-drag-space,.sidebar-search,"+surfaces));
       if(items.length!==observed.length || items.some((item,i)=>item!==observed[i])){
         resize.disconnect();
         items.forEach(el=>resize.observe(el));
@@ -102,13 +110,19 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
       const box=locate(root,route,composer);
       const next = box && route==="main" ? dividers(root,box) : [];
       const changed = JSON.stringify(next)!==JSON.stringify(ledges);
-      ledges=next;
-      if(changed || !box || !bounds || box.width!==bounds.width || box.height!==bounds.height || box.dock!==bounds.dock){
-        agent=undefined;
-        roaming=false;
-        recall=-1;
-        quiet=0;
+      if(!box || !bounds || box.width!==bounds.width || box.height!==bounds.height || box.dock!==bounds.dock){
+        retire();
+      } else if(changed){
+        const current=agent?.view().point;
+        const row=next.find(item=>item.id===current?.label);
+        const prior=ledges.find(item=>item.id===row?.id);
+        // Keep the current resting place attached to a scrolling divider.
+        // Discard the old route before travelling beyond this surface.
+        if(row && prior && prior.left===row.left && prior.right===row.right){
+          riding={id:row.id,y:row.y};
+        } else retire();
       }
+      ledges=next;
       bounds=box;
     }
     function paint(now:number){
@@ -149,6 +163,14 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
         ({x,y,angle}=view.point);
         opacity=view.point.opacity ?? 1;
         surface=view.point.label;
+        if(riding){
+          if(surface!==riding.id){
+            retire();
+            canvas.hidden=true;
+            return;
+          }
+          y=riding.y;
+        }
         mirror=view.mirror;
         motion=view.pose;
         motion.curiosity=view.curiosity*(view.phase==="look" ? .48 : .12);
@@ -192,6 +214,9 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
       dirty=true;
       if(!document.hidden && document.hasFocus()) frame=requestAnimationFrame(paint);
     }
+    document.addEventListener("focusin",invalidate);
+    document.addEventListener("focusout",invalidate);
+    document.fonts.addEventListener("loadingdone",invalidate);
     document.addEventListener("scroll",invalidate,true);
     document.addEventListener("input",input);
     document.addEventListener("visibilitychange",sync);
@@ -204,6 +229,9 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
       pointer?.dispose();
       observer.disconnect();
       resize.disconnect();
+      document.removeEventListener("focusin",invalidate);
+      document.removeEventListener("focusout",invalidate);
+      document.fonts.removeEventListener("loadingdone",invalidate);
       document.removeEventListener("scroll",invalidate,true);
       document.removeEventListener("input",input);
       document.removeEventListener("visibilitychange",sync);

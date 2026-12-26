@@ -128,3 +128,22 @@ test("Hollow can jump from the floor to Orbit and on to Library",async ({page})=
   await expect(canvas).toHaveAttribute("data-state","idle");
   await expect(canvas).toHaveAttribute("data-surface","home-1",{timeout:10500});
 });
+
+test("Hollow rides a scrolling divider and gives keyboard focus space",async ({page})=>{
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.addInitScript(()=>{Math.random=()=>.5;});
+  await page.goto("/");
+  await page.getByRole("button",{name:"Skip Intro"}).click();
+  await page.addStyleTag({content:".void-home {min-height:1200px}"});
+  const canvas=page.locator(".void-hollow");
+  await expect(canvas).toHaveAttribute("data-surface",/^home-/,{timeout:9500});
+  await expect(canvas).toHaveAttribute("data-state","idle",{timeout:8500});
+  const before=(await canvas.boundingBox())!;
+  const id=await canvas.getAttribute("data-surface");
+  await page.locator(".module-home .void-scroll-viewport").evaluate(el=>el.scrollTop=62);
+  await expect.poll(async()=>Math.round((await canvas.boundingBox())!.y-before.y)).toBe(-62);
+  await page.locator(".home-destination").nth(Number(id!.split("-")[1])).focus();
+  await expect(canvas).toHaveAttribute("data-surface","dock");
+  await page.setViewportSize({width:800,height:620});
+  await expect(canvas).toHaveAttribute("data-route","side");
+});
