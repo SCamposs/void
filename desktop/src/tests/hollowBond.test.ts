@@ -1,3 +1,4 @@
+import {welcomePose} from "../app/modules/hollow/welcome";
 import {expect,it} from "vitest";
 import {createBond} from "../app/modules/hollow/bond";
 
@@ -25,4 +26,44 @@ it("does not trust invalid imported scores or retain arbitrary content",()=>{
   b.greet(false,now);
   expect(saved).toMatchObject({warmth:1,contact:now/minute});
   expect(saved).not.toHaveProperty("text");
+});
+
+it("distinguishes short switches, longer returns and a fresh launch",()=>{
+  let saved:unknown;
+  const b=createBond(null,v=>saved=v);
+  b.present(now);
+  expect(b.take(now)).toBeUndefined();
+  b.leave(now+minute);
+  b.present(now+10*minute);
+  expect(b.take(now+10*minute)).toBeUndefined();
+  for(const [gap,expected] of [[10,"break"],[120,"hours"],[1440,"days"]] as const){
+    const next=createBond(saved,()=>{});
+    const time=now+(10+gap)*minute;
+    next.present(time);
+    next.present(time);
+    expect(next.take(time)?.absence).toBe(expected);
+    expect(next.take(time)).toBeUndefined();
+  }
+});
+
+it("drops expired or interrupted greetings and handles clock rollback",()=>{
+  const b=createBond({seen:now/minute},()=>{});
+  b.present(now-minute);
+  expect(b.take(now)).toBeUndefined();
+  b.present(now+20*minute);
+  expect(b.take(now+20*minute+16000)).toBeUndefined();
+  b.present(now+60*minute);
+  b.leave(now+60*minute);
+  expect(b.take(now+60*minute)).toBeUndefined();
+});
+
+it("keeps a quiet first meeting and reserves double hops for close returns",()=>{
+  const hops=(level:"new"|"close",absence:"break"|"hours"|"days")=>{
+    const values=Array.from({length:321},(_,i)=>welcomePose({level,absence},i/100).hop);
+    return values.filter((v,i)=>v>.1 && values[i-1]<=.1).length;
+  };
+  expect(hops("new","days")).toBe(0);
+  expect(hops("close","break")).toBe(0);
+  expect(hops("close","hours")).toBe(1);
+  expect(hops("close","days")).toBe(2);
 });

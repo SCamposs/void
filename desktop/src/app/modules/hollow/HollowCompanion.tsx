@@ -10,7 +10,8 @@ import { createTemperament } from "./mood";
 import { createInitiative, invitePose } from "./initiative";
 import { outcomePose, watchDirection, watchPose } from "./outcome";
 import { observeSignals, spectatorModules, type Outcome } from "./signals";
-import { bond } from "./bond";
+import { welcomeDuration,welcomePose } from "./welcome";
+import { bond,type Reunion } from "./bond";
 import { habits } from "./habits";
 import { createTracker } from "./tracking";
 import { createSpectator } from "./spectator";
@@ -43,6 +44,34 @@ export function HollowCompanion({page,covered}: {page: ModuleId; covered: boolea
     if (s.generation) return s.runtimeState==="generating" ? "reply" : "think";
     return s.runtimeState==="error" || s.runtimeState==="stopped" ? s.runtimeState : "idle";
   });
+  const remember=scope!=="off";
+  useEffect(()=>{
+    if(!remember) return;
+    let focused=false;
+    function presence(){
+      const visible=!document.hidden && document.hasFocus();
+      if(visible) bond.present();
+      else if(focused) bond.leave();
+      focused=visible;
+    }
+    function away(){
+      if(focused) bond.leave();
+      focused=false;
+    }
+    presence();
+    const timer=window.setInterval(presence,30000);
+    window.addEventListener("focus",presence);
+    window.addEventListener("blur",away);
+    window.addEventListener("pagehide",away);
+    document.addEventListener("visibilitychange",presence);
+    return ()=>{
+      window.clearInterval(timer);
+      window.removeEventListener("focus",presence);
+      window.removeEventListener("blur",away);
+      window.removeEventListener("pagehide",away);
+      document.removeEventListener("visibilitychange",presence);
+    };
+  },[remember]);
   if (scope==="off" || (scope==="mind" && page!=="mind")) return null;
   const composer = ready && page==="mind";
   const side = spectatorModules.has(page);
@@ -113,6 +142,8 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
     const tracker=createTracker();
     let stage:DOMRect|undefined, watching=false;
     let closing=false;
+    let arriving:{reunion:Reunion;until:number}|undefined;
+    let welcome:{reunion:Reunion;time:number}|undefined;
     let outcome:{result:Outcome;time:number}|undefined;
     function dismiss(){
       tracker.release();
@@ -122,7 +153,9 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
     }
     const actions=interaction(target,reduced,memory,carrying=>{
       dismiss();
-      const invited=initiative.accept();
+      arriving=undefined;
+      const invited=welcome ? "calm" : initiative.accept();
+      welcome=undefined;
       if(!carrying || invited) bond.greet(!!invited);
       if(!roaming) quiet=0;
       if(agent && ["sleep","drowsy"].includes(agent.view().phase)){
@@ -144,6 +177,10 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
     function interrupt(e?:Event){
       if(e && e.type!=="scroll") activeFor=90;
       if(e?.target===target) return;
+      if(e && e.type!=="scroll"){
+        arriving=welcome=undefined;
+        bond.take();
+      }
       silence=0;
       initiative.stop();
     }
@@ -209,13 +246,13 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       const elapsed=last ? Math.min(1,(now-last)/1000) : 0;
       const seconds=last ? Math.min(.1,(now-last)/1000) : 0;
       const interacting=actions.update(seconds);
-      const dt=interacting || watching || initiative.active ? 0 : seconds;
+      const dt=interacting || watching || welcome || initiative.active ? 0 : seconds;
       last=now;
       if(dirty) measure();
       // Keep the last painted frame during a lazy module load.
       canvas.hidden=hidden || (!bounds && !lastDraw.current);
       if(departure && !hidden) canvas.style.opacity="1";
-      if(hidden || !bounds){initiative.stop();actions.cancel();target.hidden=true;return;}
+      if(hidden || !bounds){arriving=welcome=undefined;bond.take();initiative.stop();actions.cancel();target.hidden=true;return;}
       if(learning && !departure && route!=="fixed" && activeFor>0){
         habits.spend(page,Math.min(activeFor,elapsed));
         activeFor-=elapsed;
@@ -329,13 +366,39 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       const state=canvas.dataset.state;
       const free=invitations && !reduced && !busy && !reaction && !writing && !departure &&
         !spectatorModules.has(page);
-      silence=free && !interacting ? silence+seconds : 0;
-      const available=silence>=8 && quiet>=8;
       const grounded=state==="idle" || state==="look" || state==="drowsy" ||
         (state==="walk" && !motion.walk?.air && !motion.walk?.gaze && (motion.walk?.turn ?? 0)<.001 && opacity===1);
+      const reunion=bond.take();
+      if(reunion && free && !interacting){
+        initiative.stop();
+        arriving={reunion,until:now+3500};
+        if(agent && (state==="sleep" || state==="drowsy")){
+          agent.listen(true);
+          agent.listen(false);
+        }
+        if(!agent) quiet=0;
+      }
+      if(!free || (interacting && !actions.pressing)) arriving=welcome=undefined;
+      if(arriving && now>arriving.until) arriving=undefined;
+      if(arriving && grounded && state!=="drowsy" && !fading){
+        welcome={reunion:arriving.reunion,time:0};
+        arriving=undefined;
+      }
+      if(welcome && welcome.time>=welcomeDuration) welcome=undefined;
+      silence=free && !interacting && !welcome && !arriving ? silence+seconds : 0;
+      const available=silence>=8 && quiet>=8;
       const invitation=free && actions.pressing && initiative.active ? initiative.active :
         initiative.tick(seconds,actions.mood,available,grounded);
-      if(invitation){
+      if(welcome){
+        const {pose:gesture,hop}=welcomePose(welcome.reunion,welcome.time);
+        welcome.time+=seconds;
+        motion=gesture;
+        if(route!=="fixed"){
+          location.x+=Math.sin(angle)*hop*size/32;
+          location.y-=Math.cos(angle)*hop*size/32;
+        }
+        canvas.dataset.state="welcome";
+      } else if(invitation){
         const {pose:gesture,hop}=invitePose(invitation.mood,invitation.time);
         motion=gesture;
         location.x+=Math.sin(angle)*hop*size/32;
@@ -395,6 +458,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       }
     }
     function sync(){
+      arriving=welcome=undefined;
       dismiss();
       interrupt();
       cancelAnimationFrame(frame);
