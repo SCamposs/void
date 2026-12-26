@@ -37,3 +37,35 @@ test("follow keeps the same visible companion on consecutive modules",async ({pa
   expect(new Set(result.x).size).toBeGreaterThan(18);
   expect(Math.max(...result.x)-Math.min(...result.x)).toBeGreaterThan(750);
 });
+
+test("follow changes course in flight without restarting at the dock",async ({page})=>{
+  const hollow=await open(page);
+  await visit(page,"Typing");
+  await expect(hollow).toHaveAttribute("data-surface","following");
+  await expect.poll(async()=> (await hollow.boundingBox())!.x).toBeLessThan(740);
+  await visit(page,"Settings");
+  await expect(hollow).toHaveAttribute("data-surface","following");
+  await visit(page,"Library");
+  await expect(hollow).toHaveAttribute("data-surface","dock");
+  const main=(await page.locator(".void-main").boundingBox())!;
+  const rect=(await hollow.boundingBox())!;
+  expect(Math.abs(rect.x+rect.width/2-(main.x+2+main.width*.43))).toBeLessThan(1);
+});
+
+test("follow preserves position and velocity on a reversal",async ()=>{
+  const {follow}=await import("../src/app/modules/hollow/follow");
+  const start={x:990,y:740,size:36,angle:0,mirror:1};
+  const first=follow(start,{x:90,y:650,size:32});
+  const middle=first.at(first.duration*.42);
+  const reverse=follow(middle,start);
+  const next=reverse.at(0);
+  expect(next.x).toBeCloseTo(middle.x);
+  expect(next.y).toBeCloseTo(middle.y);
+  expect(next.vx).toBeCloseTo(middle.vx!);
+  expect(next.vy).toBeCloseTo(middle.vy!);
+  const end=reverse.at(reverse.duration);
+  expect(end.x).toBeCloseTo(start.x);
+  expect(end.y).toBeCloseTo(start.y);
+  expect(end.vx).toBe(0);
+  expect(end.vy).toBe(0);
+});

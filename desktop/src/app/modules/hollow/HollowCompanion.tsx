@@ -206,10 +206,25 @@ function Companion({page,route,composer,tone,covered,reduced,activity}: {
       if(journey && clock<journey.duration){
         location=journey.at(clock);
         surface="following";
+        const u=clock/journey.duration;
+        const air=location.air ?? 0;
+        const landing=Math.sin(Math.PI*Math.max(0,(u-.77)/.23));
+        motion.walk={
+          stride:.18+.47*u, air, seat:1-Math.min(1,air*2.8), focus:1-air,
+          gaze:Math.sin(Math.PI*Math.min(1,u*2))*.6, lean:air*.67,
+          bob:1.5*landing, turn:0,
+        };
+        motion.angle+=.17*air;
+        motion.arc-=.35*air;
+        motion.curiosity=.48*air;
       } else {
         departure=null;
         journey=undefined;
         pointer?.glance(motion,location.x,location.y,angle,mirror,size,dt);
+      }
+      if(surface==="following"){
+        location.x=Math.max(2,Math.min(window.innerWidth-2,location.x));
+        location.y=Math.max(2,Math.min(window.innerHeight-4,location.y));
       }
       lastDraw.current={...location,page};
       const anchor=Hollow.draw(ctx!,location.size,motion,tone);

@@ -1,5 +1,8 @@
 export type Pose = "idle" | "listen" | "think" | "reply" | "sleep" | "drowsy";
-type Motion = { angle: number; blink: number; arc: number; curiosity?: number };
+type Motion = {
+  angle:number; blink:number; arc:number; curiosity?:number;
+  walk?:{stride:number; bob:number; air:number; turn:number; focus:number; seat:number; gaze:number; lean:number};
+};
 export const Hollow: {
   pointer(): {
     glance(pose: Motion, x: number, y: number, angle: number, mirror: number, size: number, dt: number): void;
