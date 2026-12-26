@@ -18,3 +18,15 @@ describe("Hollow invitations",()=>{
     expect(new Set(gestures).size).toBe(4);
   });
 });
+
+it("accepts the original mood once and never repeats a missed invitation immediately",()=>{
+  const plan=createInitiative(()=>0);
+  plan.tick(18,"playful",true,true);
+  expect(plan.accept()).toBe("playful");
+  expect(plan.accept()).toBeUndefined();
+  expect(plan.tick(89,"sleepy",true,true)).toBeUndefined();
+  expect(plan.tick(1,"sleepy",true,true)?.mood).toBe("sleepy");
+  plan.tick(5,"calm",true,true);
+  expect(plan.accept()).toBeUndefined();
+  expect(plan.tick(30,"calm",true,true)).toBeUndefined();
+});

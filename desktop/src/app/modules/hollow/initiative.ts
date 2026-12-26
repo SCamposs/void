@@ -1,5 +1,5 @@
 import { Hollow, type Pose } from "./runtime.js";
-import type { Mood } from "./mood";
+import { greetingDuration, greetingPose, type Mood } from "./mood";
 
 export const invitationLength=4.6;
 const gesture:Record<Mood,Pose>={calm:"reply",curious:"think",playful:"listen",sleepy:"drowsy"};
@@ -34,12 +34,27 @@ export function invitePose(mood:Mood,time:number){
   return {pose,hop:mood==="playful" ? 5*bounce : 0};
 }
 
+export function answerPose(mood:Mood,remaining:number){
+  const t=1-remaining/greetingDuration(mood);
+  const pose=greetingPose(mood,remaining,false);
+  // A brief full ring and a nod mark a returned greeting.
+  pose.wake=Math.max(pose.wake,Math.sin(Math.PI*Math.min(1,t*1.65)));
+  pose.angle+=.16*Math.sin(2*Math.PI*t);
+  pose.lift+=.8*Math.sin(Math.PI*t);
+  return pose;
+}
+
 export function createInitiative(random=Math.random){
   let remaining=18+random()*17;
   let active:{mood:Mood;time:number}|undefined;
   function stop(){
     if(active) remaining=90+random()*60;
     active=undefined;
+  }
+  function accept(){
+    const mood=active?.mood;
+    stop();
+    return mood;
   }
   function tick(dt:number,mood:Mood,available:boolean,grounded:boolean){
     if(!available){
@@ -55,5 +70,5 @@ export function createInitiative(random=Math.random){
     }
     return active;
   }
-  return {tick,stop,get active(){return active;}};
+  return {tick,stop,accept,get active(){return active;}};
 }

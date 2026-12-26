@@ -98,12 +98,13 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
     let bounds:Bounds|null=null, agent:ReturnType<typeof Wander.create>|undefined;
     let frame=0, last=0, clock=0, quiet=0, writing=0, reaction=0, previous=event.current;
     const actions=interaction(target,reduced,memory,()=>{
-      initiative.stop();
+      const invited=initiative.accept();
       if(!roaming) quiet=0;
       if(agent && ["sleep","drowsy"].includes(agent.view().phase)){
         agent.listen(true);
         agent.listen(false);
       }
+      return invited;
     });
     let dirty=true, roaming=false, recall=-1, returned=-1, hidden=false;
     let pose:Pose="idle", weights=Hollow.weights(pose), origin=weights, changed=0;
@@ -273,14 +274,15 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
         page!=="typing" && page!=="orbit" && page!=="stacker" && quiet>=8;
       const grounded=state==="idle" || state==="look" || state==="drowsy" ||
         (state==="walk" && !motion.walk?.air && !motion.walk?.gaze && (motion.walk?.turn ?? 0)<.001 && opacity===1);
-      const invitation=initiative.tick(seconds,actions.mood,available,grounded);
+      const invitation=actions.pressing && initiative.active ? initiative.active :
+        initiative.tick(seconds,actions.mood,available,grounded);
       if(invitation){
         const {pose:gesture,hop}=invitePose(invitation.mood,invitation.time);
         motion=gesture;
         location.x+=Math.sin(angle)*hop*size/32;
         location.y-=Math.cos(angle)*hop*size/32;
         canvas.dataset.mood=invitation.mood;
-        canvas.dataset.state="invite";
+        canvas.dataset.state=invitation.time<1.8 ? "invite" : invitation.time<3.92 ? "waiting" : "withdraw";
       }
       const override=actions.override(location,p=>landing(p,bounds!,ledges,route==="fixed"));
       if(override){

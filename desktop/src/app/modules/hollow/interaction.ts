@@ -1,15 +1,18 @@
 import { type createTemperament, carriedPose, settledPose, disposition, greetingDuration, greetingPose, type Mood } from "./mood";
+import { answerPose } from "./initiative";
 import { Hollow } from "./runtime.js";
 import type { Seat } from "./landing";
 import { follow, type Position } from "./follow";
 
 export function interaction(button:HTMLButtonElement,reduced:boolean,
-  memory:ReturnType<typeof createTemperament>,onContact:()=>void) {
-  let greeting=0;
+  memory:ReturnType<typeof createTemperament>,onContact:()=>Mood|undefined) {
+  let greeting=0, answering=false;
   let baseMood:Mood="calm", mood:Mood="calm", placedMood:Mood="calm";
   function contact(){
-    mood=memory.contact(baseMood);
-    onContact();
+    const invited=onContact();
+    answering=invited!==undefined;
+    const response=memory.contact(invited ?? baseMood);
+    mood=invited ?? response;
   }
   function observe(phase:string,curiosity:number,fatigue:number){
     baseMood=disposition(phase,curiosity,fatigue);
@@ -130,6 +133,7 @@ export function interaction(button:HTMLButtonElement,reduced:boolean,
     if(journey && (reduced || elapsed>=journey.duration)) journey=undefined;
     if(held){
       const pose=carriedPose(mood,age-pickup,swing,reduced);
+      if(answering && !reduced) pose.wake=Math.sin(Math.PI*Math.min(1,(age-pickup)*2));
       return {location:held,motion:pose,state:"held"};
     }
     if(journey){
@@ -138,7 +142,11 @@ export function interaction(button:HTMLButtonElement,reduced:boolean,
       location.angle+=(seat ?? base).angle*u*u*(3-2*u);
       return {location,motion:Hollow.motion(age,Hollow.weights("idle")),state:seat?"landing":"returning"};
     }
-    if(greeting) return {location:seat ?? base,motion:greetingPose(mood,greeting,reduced),state:"wave",surface:seat?.id};
+    if(greeting){
+      const reply=answering && !reduced;
+      return {location:seat ?? base,surface:seat?.id,state:reply?"answer":"wave",
+        motion:reply ? answerPose(mood,greeting) : greetingPose(mood,greeting,reduced)};
+    }
     if(seat) return {location:seat,motion:settledPose(placedMood,5-resting,reduced),state:"placed",surface:seat.id};
   }
   // A small round target stays on the head, even on walls and the ceiling.
@@ -160,5 +168,5 @@ export function interaction(button:HTMLButtonElement,reduced:boolean,
     cancel();
     button.hidden=true;
   }
-  return {observe,get mood(){return mood;},update,override,position,cancel,layoutChanged,dispose};
+  return {observe,get pressing(){return !!grip && !held;},get mood(){return mood;},update,override,position,cancel,layoutChanged,dispose};
 }
