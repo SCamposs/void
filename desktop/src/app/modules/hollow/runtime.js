@@ -236,7 +236,7 @@ const Hollow = (() => {
 // Every edge is traversable in either direction, including ballistic jumps.
 const Wander = (() => {
   const smooth=v=>v*v*(3-2*v)
-  function create(random=Math.random, network) {
+  function create(random=Math.random, network, habits) {
     const {stops,links,sheltered}=network
     let node=0, previous=-1, route, elapsed=0, clock=0, phase, duration
     let fatigue=0, curiosity=.55+random()*.4, stride=0, nap=false, focus=0, waiting=0
@@ -248,11 +248,17 @@ const Wander = (() => {
       elapsed=0
     }
     const range=(low,high)=>low+random()*(high-low)
+    const fondness=i=>habits && network.spots[i] ? habits.weight(network.spots[i]) : 0
+    function attraction(i) {
+      // A divider is reached via a landing where Hollow cannot sit.
+      if(network.through?.(i)) return fondness(i+1)
+      return fondness(i)
+    }
     function choose() {
       const choices=network.through?.(node) ? links[node].filter(e=>e.to!==previous) : links[node]
       const scores=choices.map(edge=>
         (edge.to===previous ? .16 : 1)/(1+visits[edge.to]*2*curiosity)*
-        (sheltered(edge.to) ? 1.4 : 1)/(1+edge.duration*fatigue*.45))
+        (sheltered(edge.to) ? 1.4 : 1)*(1+4*attraction(edge.to))/(1+edge.duration*fatigue*.45))
       let ticket=random()*scores.reduce((a,b)=>a+b)
       route=choices.find((_,i)=>(ticket-=scores[i])<=0) || choices.at(-1)
       mirror=route.sign
@@ -269,7 +275,7 @@ const Wander = (() => {
       curiosity=Math.max(0,curiosity-range(.12,.34))
       if(network.through?.(node)) return choose()
       const shelter=sheltered(node) ? .13 : 0
-      const stopChance=Math.min(1,.18+.42*(1-curiosity)+.36*fatigue+shelter)
+      const stopChance=Math.min(1,.18+.42*(1-curiosity)+.36*fatigue+shelter+.32*fondness(node))
       nap=fatigue>=1 || (fatigue>.42 && random()<fatigue**2+shelter)
       if(network.seat?.(node) || nap || random()<stopChance) enter('sit',.65)
       else if(random()<.45) enter('look',range(.9,2.6))
@@ -279,7 +285,10 @@ const Wander = (() => {
       switch(phase) {
         case 'walk': arrive(); break
         case 'look': choose(); break
-        case 'sit': enter('idle',nap ? range(1,2.6) : range(2.2,7.5)); break
+        case 'sit':
+          enter('idle',nap ? range(1,2.6) : range(2.2,7.5)+3*fondness(node))
+          if(habits && network.spots[node]) habits.rest(network.spots[node])
+          break
         case 'idle':
           curiosity=range(.62,1)
           fatigue=Math.max(0,fatigue-duration*.009)
@@ -385,6 +394,7 @@ function perimeter(width,height,dock,size,ledges=[]) {
   const right=horizontal+quarter+vertical/2
   const stops=[dock-radius,right,half+horizontal*.33,half+horizontal*.67,
     half+right,length+horizontal*.24]
+  const spots=['dock','right','upperRight','upperLeft','left','lowerLeft']
   const links=stops.map(()=>[])
   stops.forEach((start,i)=>{
     const j=(i+1)%stops.length
@@ -407,7 +417,7 @@ function perimeter(width,height,dock,size,ledges=[]) {
       angle:0,turn:0,air:Math.sin(Math.PI*t/duration),label:'jump'})
     return {duration,sign,flight}
   }
-  for(const {left,right,y,id,launch,column} of ledges) {
+  for(const {left,right,y,id,launch,column,destination} of ledges) {
     const start=links.length, end=start+1
     const onLine=x=>({x,y,angle:0,air:0,turn:0,label:id})
     const base=sample(stops[0])
@@ -419,6 +429,7 @@ function perimeter(width,height,dock,size,ledges=[]) {
     const flight=launch ? t=>t<run ? {...base,x:dock+sign*t*speed} : hop.flight(t-run) : crossing
     const duration=(right-left)/speed
     stops.push(left,right)
+    spots.push(null,destination || id)
     seats.add(end)
     links[0].splice(1,0,{to:start,duration:travel,sign,sample:flight})
     links.push([{to:0,duration:travel,sign:-sign,sample:t=>flight(travel-t)},
@@ -434,7 +445,7 @@ function perimeter(width,height,dock,size,ledges=[]) {
       landings.push({...onLine(right),node:end,column})
     }
   }
-  return {stops,links,point:sample(stops[0]),sheltered:i=>i===0||i===5||seats.has(i),
+  return {stops,links,spots,point:sample(stops[0]),sheltered:i=>i===0||i===5||seats.has(i),
     seat:i=>seats.has(i),through:i=>i>=6 && !seats.has(i),
     stridesPerSecond:speed/(size*8.6/16)}
 }

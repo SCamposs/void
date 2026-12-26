@@ -1,5 +1,6 @@
 import {expect,it} from "vitest";
 import {createHabits} from "../app/modules/hollow/habits";
+import {Wander,perimeter} from "../app/modules/hollow/runtime.js";
 import {createSpectator} from "../app/modules/hollow/spectator";
 
 it("combines short visits, ignores settings and persists aggregate preferences",()=>{
@@ -28,4 +29,34 @@ it("makes watching more likely without forcing it",()=>{
   expect(look(.38,0)).toBe(0);
   expect(look(.38,1)).toBeGreaterThan(0);
   expect(look(.95,1)).toBe(0);
+});
+
+it("remembers completed rests separately and lets a new favorite emerge",()=>{
+  let saved:unknown;
+  const h=createHabits(null,data=>saved=structuredClone(data));
+  const places=h.places("typing")!;
+  places.rest("right");
+  expect(h.preferredSeat("typing")).toBeUndefined();
+  places.rest("right");
+  expect(createHabits(saved,()=>{}).preferredSeat("typing")).toBe("right");
+  expect(h.preferredSeat("orbit")).toBeUndefined();
+  for(let i=0;i<3;i++) places.rest("left");
+  expect(h.preferredSeat("typing")).toBe("left");
+  expect(places.weight("left")).toBeGreaterThan(places.weight("right"));
+});
+
+it("favors the familiar divider but can still explore elsewhere",()=>{
+  const h=createHabits(null,()=>{});
+  const route=perimeter(800,500,600,36,[{id:"home-2",destination:"typing",left:260,right:400,y:300}]);
+  function visit(roll:number){
+    const agent=Wander.create(()=>roll,route,h.places("home"));
+    for(let i=0;i<46;i++) agent.tick(.1);
+    return agent.view();
+  }
+  expect(visit(.23).point.label).toBe("edge");
+  h.spend("typing",90);
+  expect(visit(.23).phase).toBe("idle");
+  expect(visit(.23).point.label).toBe("home-2");
+  expect(h.preferredSeat("home")).toBe("typing");
+  expect(visit(.01).point.label).toBe("edge");
 });

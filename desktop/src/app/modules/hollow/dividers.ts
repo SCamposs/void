@@ -42,6 +42,7 @@ export function dividers(root:Element, frame:Frame): Ledge[] {
     const id=panel ? "settings" : el.matches(".library-header") ? "library" : "home-"+index;
     const ledge:Ledge={id,left:a,right:Math.min(b,a+size*5),y:y-top};
     if(el.matches(".home-destination")){
+      ledge.destination=el.getAttribute("data-destination") ?? undefined;
       ledge.column=Math.round(row.left);
       // The whole flight corridor must be empty, including the head at the apex.
       const minX=left+a-size*.55;

@@ -14,10 +14,10 @@ export const Hollow: {
   draw(context: CanvasRenderingContext2D, size: number, pose: Motion, tone?: "mood" | "violet"): number;
 };
 interface Network { readonly stops: number[] }
-export type Ledge = { left: number; right: number; y: number; id: string; column?: number; launch?: boolean };
+export type Ledge = { left: number; right: number; y: number; id: string; destination?:string; column?: number; launch?: boolean };
 export function perimeter(width: number, height: number, dock: number, size: number, ledges?: Ledge[]): Network;
 export const Wander: {
-  create(random: () => number, network: Network): {
+  create(random: () => number, network: Network, habits?:{weight(spot:string):number;rest(spot:string):void}): {
     listen(active:boolean):void;
     tick(dt: number): void;
     view(): {

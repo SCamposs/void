@@ -103,6 +103,11 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
     const root=canvas.closest(".void-app")!;
     let bounds:Bounds|null=null, agent:ReturnType<typeof Wander.create>|undefined;
     let frame=0, last=0, clock=0, quiet=0, writing=0, reaction=0, previous=event.current;
+    let silence=0, activeFor=90;
+    const places=habits.places(page);
+    const preferences=places && {...places,rest:(spot:string)=>{
+      if(activeFor>0) places.rest(spot);
+    }};
     const tracker=createTracker();
     let stage:DOMRect|undefined, watching=false;
     let closing=false;
@@ -123,7 +128,6 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       }
       return invited;
     });
-    let silence=0, activeFor=90;
     const attention=new AbortController();
     observeSignals(page,result=>{
       if(!stage || hidden || outcome || document.hidden || !document.hasFocus()) return;
@@ -243,7 +247,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       if(roaming && !explore && recall<0) recall=clock;
       const fading=recall>=0 && clock-recall<.13;
       if(explore || fading){
-        agent??=Wander.create(Math.random,perimeter(width,height,dock,size,ledges));
+        agent??=Wander.create(Math.random,perimeter(width,height,dock,size,ledges),preferences);
         roaming=true;
         if(!fading) agent.tick(dt);
         const view=agent.view();

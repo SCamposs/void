@@ -30,7 +30,7 @@ function Home({ jump }: { jump(module: ModuleId): void }) {
   return <ScrollSurface label="Home"><div className="void-home">
     <section className="home-intro"><VoidMark className="home-mark" /><h1>A little space to focus.</h1><p>Practice, explore, or take a moment to think.</p></section>
     <section className="home-destinations" aria-label="Modules">{destinations.filter((item) => item.id !== "home" && item.id !== "settings").map(({ id, label, icon: Icon, detail }) =>
-      <Button key={id} className="home-destination" onClick={() => jump(id)}><Icon size={20} aria-hidden="true" /><span><strong>{label}</strong><small>{detail}</small></span><ArrowRight size={17} aria-hidden="true" /></Button>
+      <Button key={id} data-destination={id} className="home-destination" onClick={() => jump(id)}><Icon size={20} aria-hidden="true" /><span><strong>{label}</strong><small>{detail}</small></span><ArrowRight size={17} aria-hidden="true" /></Button>
     )}</section>
     <Button className="home-shortcut" onClick={() => window.dispatchEvent(new CustomEvent("void:open-navigation"))}><Search size={14} aria-hidden="true" />Find your way<kbd>Ctrl K</kbd></Button>
   </div></ScrollSurface>;
