@@ -140,14 +140,14 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
       const geometryChanged=dirty;
       if(!dirty && last && now-last<(reduced?100:32)) return;
       const seconds=last ? Math.min(.1,(now-last)/1000) : 0;
-      const greeting=actions.update(seconds);
-      const dt=greeting ? 0 : seconds;
+      const interacting=actions.update(seconds);
+      const dt=interacting ? 0 : seconds;
       last=now;
       if(dirty) measure();
       // Keep the last painted frame during a lazy module load.
       canvas.hidden=hidden || (!bounds && !lastDraw.current);
       if(departure && !hidden) canvas.style.opacity="1";
-      if(hidden || !bounds){target.hidden=true;return;}
+      if(hidden || !bounds){actions.cancel();target.hidden=true;return;}
       clock+=dt;
       quiet+=dt;
       const signal=event.current;
@@ -212,7 +212,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
           changed=clock;
         }
         const state=reaction ? signal : pose;
-        if(reduced && !greeting && !geometryChanged && canvas.dataset.state===state) return;
+        if(reduced && !interacting && !geometryChanged && canvas.dataset.state===state) return;
         canvas.dataset.state=state;
         weights=Hollow.blend(origin,Hollow.weights(pose),reduced?1:(clock-changed)/.42);
         motion=Hollow.motion(clock,weights,reduced);
@@ -246,9 +246,11 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
         location.x=Math.max(radius-dx,Math.min(window.innerWidth-radius-dx,location.x));
         location.y=Math.max(radius-dy,Math.min(window.innerHeight-radius-dy,location.y));
       }
-      if(greeting){
-        motion=actions.wave();
-        canvas.dataset.state="wave";
+      const override=actions.override(location);
+      if(override){
+        location=override.location;
+        motion=override.motion;
+        canvas.dataset.state=override.state;
       }
       lastDraw.current={...location,page,travelling:surface==="following"};
       const anchor=Hollow.draw(ctx!,location.size,motion,tone);

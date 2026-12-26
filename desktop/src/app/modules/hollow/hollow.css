@@ -33,10 +33,12 @@
   border: 0;
   background: transparent;
   border-radius: 50%;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
   z-index: 3;
   user-select: none;
 }
+.hollow-touch[data-held] { cursor: grabbing; }
 .hollow-touch:focus-visible {
   outline: 1px solid #c3d3f2;
   outline-offset: 3px;
