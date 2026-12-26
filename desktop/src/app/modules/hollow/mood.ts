@@ -49,3 +49,35 @@ export function greetingPose(mood:Mood,remaining:number,reduced:boolean){
   }
   return motion;
 }
+
+const carrying={
+  calm:    {pose:"idle",   angle:.04, gaze:.16, kick:.09, rate:5,  light:.18, rest:"idle"},
+  curious: {pose:"listen", angle:-.28,gaze:.82, kick:.05, rate:4,  light:.35, rest:"think"},
+  playful: {pose:"reply",  angle:.14, gaze:.4,  kick:.24, rate:11, light:.62, rest:"reply"},
+  sleepy:  {pose:"drowsy", angle:.26, gaze:0,   kick:.02, rate:2,  light:0,   rest:"sleep"},
+} as const;
+
+export function carriedPose(mood:Mood,time:number,swing:number,reduced:boolean){
+  const style=carrying[mood];
+  const t=reduced ? 0 : time;
+  const pose=Hollow.motion(t,Hollow.weights(style.pose),reduced);
+  pose.angle=style.angle+(reduced ? 0 : swing*.65);
+  pose.curiosity=style.light;
+  pose.walk={stride:.22+style.kick*Math.sin(t*style.rate),bob:0,air:mood==="playful" ? 1 : .5,
+    turn:0,seat:1,focus:mood==="sleepy" ? .85 : .25,gaze:style.gaze,lean:mood==="curious" ? .45 : 0};
+  return pose;
+}
+
+export function settledPose(mood:Mood,elapsed:number,reduced:boolean){
+  const style=carrying[mood];
+  const t=reduced ? 0 : elapsed;
+  const weight=reduced ? 1 : Math.max(0,Math.min(1,t/.25,(2.4-t)/.55));
+  const pose=Hollow.motion(t,Hollow.blend(Hollow.weights("idle"),Hollow.weights(style.rest),weight),reduced);
+  if(mood==="playful"){
+    pose.swing=reduced ? 2 : 3*Math.sin(t*10)*weight;
+    pose.lift+=1.45*Math.abs(Math.sin(t*6))*Math.exp(-t*1.9);
+  }
+  if(mood==="calm" && !reduced) pose.angle+=.15*Math.sin(t*5)*Math.exp(-t*2);
+  pose.curiosity=style.light*weight;
+  return pose;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { disposition, greetingDuration, greetingPose, type Mood } from "../app/modules/hollow/mood";
+import { carriedPose, settledPose, disposition, greetingDuration, greetingPose, type Mood } from "../app/modules/hollow/mood";
 
 const moods:Mood[]=["calm","curious","playful","sleepy"];
 
@@ -19,4 +19,14 @@ describe("Hollow mood",()=>{
     });
     expect(new Set(poses).size).toBe(4);
   });
+});
+
+it("keeps gestures distinct in hand and still when reduced",()=>{
+  const poses=moods.map(mood=>{
+    expect(carriedPose(mood,0,.25,true)).toEqual(carriedPose(mood,3,-.25,true));
+    expect(settledPose(mood,0,true)).toEqual(settledPose(mood,3,true));
+    return carriedPose(mood,.5,0,false).walk?.gaze;
+  });
+  expect(new Set(poses).size).toBe(4);
+  expect(settledPose("sleepy",4,false).curiosity).toBe(0);
 });
