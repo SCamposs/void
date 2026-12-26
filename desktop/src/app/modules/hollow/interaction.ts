@@ -1,9 +1,14 @@
+import { disposition, greetingDuration, greetingPose, type Mood } from "./mood";
 import { Hollow } from "./runtime.js";
 import type { Seat } from "./landing";
 import { follow, type Position } from "./follow";
 
 export function interaction(button:HTMLButtonElement,reduced:boolean) {
   let greeting=0;
+  let mood:Mood="calm";
+  function observe(phase:string,curiosity:number,fatigue:number){
+    mood=disposition(phase,curiosity,fatigue);
+  }
   let grip:{id:number;sx:number;sy:number;dx:number;dy:number;size:number}|undefined;
   let held:Position|undefined;
   let journey:ReturnType<typeof follow>|undefined;
@@ -14,7 +19,7 @@ export function interaction(button:HTMLButtonElement,reduced:boolean) {
   const listeners=new AbortController();
   const {signal}=listeners;
   function greet(){
-    greeting=1.3;
+    greeting=greetingDuration(mood);
   }
   function down(e:PointerEvent){
     if(!visible || keyboard || !e.isPrimary || e.button!==0 || grip) return;
@@ -95,18 +100,6 @@ export function interaction(button:HTMLButtonElement,reduced:boolean) {
     }
     return !!(grip || held || journey || seat || greeting>0);
   }
-  function wave(){
-    const t=1.3-greeting;
-    const weights=Hollow.blend(Hollow.weights("idle"),Hollow.weights("reply"),
-      reduced ? 1 : Math.min(t/.18,greeting/.28));
-    const pose=Hollow.motion(t,weights,reduced);
-    pose.curiosity=.5;
-    if(!reduced){
-      pose.gesture=Math.sin(t*13)*weights[4];
-      pose.angle-=.14*Math.sin(t*Math.PI/1.3);
-    }
-    return pose;
-  }
   function override(base:Position,nearest:(p:Position)=>Seat){
     if(held && !grip && !keyboard){
       seat=nearest(held);
@@ -135,7 +128,7 @@ export function interaction(button:HTMLButtonElement,reduced:boolean) {
       location.angle+=(seat ?? base).angle*u*u*(3-2*u);
       return {location,motion:Hollow.motion(age,Hollow.weights("idle")),state:seat?"landing":"returning"};
     }
-    if(greeting) return {location:seat ?? base,motion:wave(),state:"wave",surface:seat?.id};
+    if(greeting) return {location:seat ?? base,motion:greetingPose(mood,greeting,reduced),state:"wave",surface:seat?.id};
     if(seat) return {location:seat,motion:Hollow.motion(age,Hollow.weights("idle"),reduced),state:"placed",surface:seat.id};
   }
   // A small round target stays on the head, even on walls and the ceiling.
@@ -157,5 +150,5 @@ export function interaction(button:HTMLButtonElement,reduced:boolean) {
     cancel();
     button.hidden=true;
   }
-  return {update,override,position,cancel,layoutChanged,dispose};
+  return {observe,get mood(){return mood;},update,override,position,cancel,layoutChanged,dispose};
 }

@@ -171,7 +171,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
         }
         quiet=0;
       }
-      let opacity=1, surface="dock";
+      let opacity=1, surface="dock", curiosity=0, fatigue=0;
       let x=dock,y=height,angle=0,mirror=1;
       let motion: ReturnType<typeof Hollow.motion>;
       const canWalk=route!=="fixed" && width>=size*4 && height>=size*3 &&
@@ -197,6 +197,8 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
         }
         mirror=view.mirror;
         motion=view.pose;
+        curiosity=view.curiosity;
+        fatigue=view.fatigue;
         motion.curiosity=view.curiosity*(view.phase==="look" ? .48 : .12);
         canvas.dataset.state=view.phase;
       } else {
@@ -248,6 +250,8 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
         location.x=Math.max(radius-dx,Math.min(window.innerWidth-radius-dx,location.x));
         location.y=Math.max(radius-dy,Math.min(window.innerHeight-radius-dy,location.y));
       }
+      if(!interacting) actions.observe(canvas.dataset.state ?? "idle",curiosity,fatigue);
+      canvas.dataset.mood=actions.mood;
       const override=actions.override(location,p=>landing(p,bounds!,ledges,route==="fixed"));
       if(override){
         location=override.location;
