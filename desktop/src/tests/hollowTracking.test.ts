@@ -14,3 +14,10 @@ it("ignores hidden cells and returns to the stage when nothing is visible",()=>{
   expect(targetCenter(stage,[block(100,20),block(120,50)])).toEqual({x:130,y:60});
   expect(targetCenter(stage,[])).toEqual({x:200,y:250});
 });
+
+it("centers variable width words and follows a line wrap",()=>{
+  const line={left:100,top:90,width:780,height:120};
+  const word=(left:number,top:number,width:number)=>({left,top,width,height:30});
+  expect(targetCenter(line,[word(650,90,130)])).toEqual({x:715,y:105});
+  expect(targetCenter(line,[word(100,120,28)])).toEqual({x:114,y:135});
+});

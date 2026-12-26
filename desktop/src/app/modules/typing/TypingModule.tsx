@@ -51,7 +51,7 @@ const WordFlow = memo(function WordFlow({ run, focused, onFocus }: { run: Typing
         {run.words.map((word, index) => {
           const trace = run.traces[index];
           if (index !== run.index) return <span key={index} data-word={index} className={`typing-word ${trace ? trace.isCorrectWord ? "is-correct" : "is-wrong" : ""}`}>{word}</span>;
-          return <span key={index} data-active data-word={index} className="typing-word is-active">
+          return <span key={index} data-active data-hollow-target data-word={index} className="typing-word is-active">
             {Array.from(word).map((character, i) => <span key={i} className={`${i === run.input.length ? "typing-caret" : ""} ${i < run.input.length ? run.input[i] === character ? "char-correct" : "char-wrong" : ""}`}>{character}</span>)}
             {run.input.slice(word.length).split("").map((character, i) => <span className="char-wrong" key={`extra-${i}`}>{character}</span>)}
             {run.input.length >= word.length && <span className="typing-caret typing-caret-end" />}
