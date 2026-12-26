@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { bond } from "./bond";
 import { habits } from "./habits";
 import { useConfirm } from "../../components/ui/use-confirm";
-import { Button, Select } from "../../components/ui/Controls";
+import { Button, Select, Disclosure, DisclosureTitle, DisclosureBody } from "../../components/ui/Controls";
 import { useHollow } from "./preferences";
 
 export function HollowSettings() {
@@ -15,7 +16,7 @@ export function HollowSettings() {
     habits.clear();
     setSummary(habits.summary());
   }
-  return <section data-hollow-panel="" className="border border-[var(--border)] p-4">
+  return <><section data-hollow-panel="" className="border border-[var(--border)] p-4">
     <h2 className="font-medium">Hollow</h2>
     <p className="mt-2 text-xs text-[var(--muted)]">Choose where Hollow explores when idle. Reduced motion keeps him seated.</p>
     <div className="mt-4 flex flex-wrap gap-4 text-sm">
@@ -67,5 +68,40 @@ export function HollowSettings() {
         ? "Hollow remembers where you spend time and where he sits. Stored locally and included in backups."
         : "Hollow keeps his memories but stops learning and using them."}</p>
     </div>
-  </section>;
+  </section>
+    <BondSettings />
+  </>;
+}
+
+function BondSettings(){
+  const {bonding,change}=useHollow();
+  const confirm=useConfirm();
+  const [cleared,setCleared]=useState(false);
+  async function forget(){
+    if(!await confirm("Forget Hollow's greetings and familiarity? Favorite places and other settings will stay intact.")) return;
+    bond.forget();
+    setCleared(true);
+  }
+  return <Disclosure className="border border-[var(--border)] p-4">
+    <DisclosureTitle className="cursor-pointer font-medium">Hollow greetings</DisclosureTitle>
+    <DisclosureBody>
+      <p className="mt-3 max-w-[74ch] text-xs leading-5 text-[var(--muted)]">
+        Hollow learns from greetings and can welcome you back after 10 minutes away.
+        Familiarity and the latest visit and greeting times are stored locally, rounded to the minute, and included in backups.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
+        <span>Greeting memory</span>
+        <div>
+          <Select label="Hollow greeting memory" value={bonding ? "on" : "paused"} onValueChange={value=>change({bonding:value==="on"})}>
+            <option value="on">On</option>
+            <option value="paused">Paused</option>
+          </Select>
+        </div>
+        <Button className="text-xs text-[var(--muted)] hover:underline" onClick={forget}>Forget greetings</Button>
+      </div>
+      <p role="status" className="mt-2 text-xs text-[var(--muted)]">
+        {cleared ? "Greeting memory cleared." : bonding ? "Turn off Invitations to keep learning without welcome gestures." : "Learning and welcome gestures are paused. Familiarity is preserved."}
+      </p>
+    </DisclosureBody>
+  </Disclosure>;
 }

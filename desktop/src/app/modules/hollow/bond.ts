@@ -43,7 +43,17 @@ export function createBond(raw:unknown,save:(data:unknown)=>void){
     warmth=Math.min(12,warmth+(answered ? 2 : 1));
     persist();
   }
-  return {greet,familiarity,present,leave,take};
+  function pause(){
+    pending=undefined;
+    if(seen){seen=0;persist();}
+  }
+  function forget(){
+    pending=undefined;
+    warmth=contact=seen=0;
+    persist();
+  }
+  return {greet,familiarity,present,leave,take,pause,forget};
+
 }
 
 export const bond=createBond(readStoredJson(key,null),data=>writeStoredJson(key,data));

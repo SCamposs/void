@@ -34,7 +34,7 @@ function useMedia(query: string) {
 }
 
 export function HollowCompanion({page,covered}: {page: ModuleId; covered: boolean}) {
-  const {scope,tone,invitations} = useHollow();
+  const {scope,tone,invitations,bonding} = useHollow();
   const [initiative]=useState(createInitiative);
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
   const compact = useMedia("(max-width: 900px), (max-height: 660px)");
@@ -44,9 +44,9 @@ export function HollowCompanion({page,covered}: {page: ModuleId; covered: boolea
     if (s.generation) return s.runtimeState==="generating" ? "reply" : "think";
     return s.runtimeState==="error" || s.runtimeState==="stopped" ? s.runtimeState : "idle";
   });
-  const remember=scope!=="off";
+  const remember=bonding && scope!=="off";
   useEffect(()=>{
-    if(!remember) return;
+    if(!remember){bond.pause();return;}
     let focused=false;
     function presence(){
       const visible=!document.hidden && document.hasFocus();
@@ -114,6 +114,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
 }) {
   const ref=useRef<HTMLCanvasElement>(null);
   const learning=useHollow(s=>s.learning);
+  const bonding=useHollow(s=>s.bonding);
   const [spectator]=useState(createSpectator);
   const [memory]=useState(createTemperament);
   const hit=useRef<HTMLButtonElement>(null);
@@ -156,7 +157,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       arriving=undefined;
       const invited=welcome ? "calm" : initiative.accept();
       welcome=undefined;
-      if(!carrying || invited) bond.greet(!!invited);
+      if(bonding && (!carrying || invited)) bond.greet(!!invited);
       if(!roaming) quiet=0;
       if(agent && ["sleep","drowsy"].includes(agent.view().phase)){
         agent.listen(true);
@@ -368,7 +369,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
         !spectatorModules.has(page);
       const grounded=state==="idle" || state==="look" || state==="drowsy" ||
         (state==="walk" && !motion.walk?.air && !motion.walk?.gaze && (motion.walk?.turn ?? 0)<.001 && opacity===1);
-      const reunion=bond.take();
+      const reunion=bonding && bond.take();
       if(reunion && free && !interacting){
         initiative.stop();
         arriving={reunion,until:now+3500};
@@ -436,7 +437,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       if(override){
         location=override.location;
         motion=override.motion;
-        if(override.state==="wave" && !reduced){
+        if(bonding && override.state==="wave" && !reduced){
           const level=bond.familiarity();
           if(level!=="new") motion.curiosity=Math.max(motion.curiosity??0,level==="close" ? .78 : .4);
         }
@@ -496,7 +497,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       window.removeEventListener("blur",sync);
       window.removeEventListener("resize",invalidate);
     };
-  },[learning,spectator,invitations,initiative,memory,followEnabled,page,route,composer,tone,covered,reduced]);
+  },[bonding,learning,spectator,invitations,initiative,memory,followEnabled,page,route,composer,tone,covered,reduced]);
   return <>
     <canvas ref={ref} hidden={covered} className="void-hollow" data-route={route} data-tone={tone} aria-hidden="true"/>
     <button ref={hit} hidden type="button" className="hollow-touch" aria-label="Greet Hollow" aria-description="Drag to move, or use arrow keys then Enter to place. Escape cancels."/>

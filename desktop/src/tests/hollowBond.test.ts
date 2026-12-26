@@ -67,3 +67,16 @@ it("keeps a quiet first meeting and reserves double hops for close returns",()=>
   expect(hops("close","hours")).toBe(1);
   expect(hops("close","days")).toBe(2);
 });
+
+it("keeps familiarity through a pause but forgets all previous visits on reset",()=>{
+  let saved:unknown;
+  const b=createBond({warmth:8,seen:now/minute,contact:now/minute},value=>saved=value);
+  b.present(now+30*minute);
+  b.pause();
+  b.present(now+1000*minute);
+  expect(b.take(now+1000*minute)).toBeUndefined();
+  expect(b.familiarity()).toBe("close");
+  b.forget();
+  expect(saved).toEqual({warmth:0,seen:0,contact:0});
+  expect(b.familiarity()).toBe("new");
+});
