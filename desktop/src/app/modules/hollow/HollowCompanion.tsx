@@ -107,6 +107,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
     let closing=false;
     let outcome:{result:Outcome;time:number}|undefined;
     function dismiss(){
+      tracker.release();
       outcome=undefined;
       watching=false;
       spectator.cancel();
@@ -333,16 +334,16 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
         const strength=spectator.tick(now,seconds,actions.mood,grounded && state!=="drowsy",closing,!closing && page!=="typing");
         if(strength){
           watching=true;
-          const aim=tracker.aim(stage);
-          const dx=aim.x-location.x;
-          const dy=aim.y-location.y;
-          const direction=watchDirection(dx,dy,angle,mirror);
-          const lift=watchPose(motion,direction.x,direction.y,strength,spectator.impressed);
+          const {eyes,head}=tracker.aim(stage,seconds);
+          const gaze=watchDirection(eyes.x-location.x,eyes.y-location.y,angle,mirror);
+          const turn=watchDirection(head.x-location.x,head.y-location.y,angle,mirror);
+          const lift=watchPose(motion,turn.x,turn.y,strength,spectator.impressed,gaze);
           location.x+=Math.sin(angle)*lift;
           location.y-=Math.cos(angle)*lift;
           canvas.dataset.state=spectator.impressed ? "impressed" : "watch";
         }
       }
+      if(!watching) tracker.release();
       if(outcome){
         outcome.time+=seconds;
         const moment=outcomePose(outcome.result,outcome.time);

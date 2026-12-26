@@ -37,12 +37,12 @@ export function watchDirection(dx:number,dy:number,angle:number,mirror:number){
   return {x:mirror*(dx*cos+dy*sin)/length,y:(dy*cos-dx*sin)/length};
 }
 
-export function watchPose(motion:ReturnType<typeof Hollow.motion>,u:number,v:number,strength:number,impressed:boolean){
+export function watchPose(motion:ReturnType<typeof Hollow.motion>,u:number,v:number,strength:number,impressed:boolean,gaze={x:u,y:v}){
   // Eyes lead, then the head, then the shoulders. Reverse on release.
   const eyes=Math.min(1,strength*1.9);
   const head=strength;
   const body=strength*strength;
-  motion.watch={x:u*eyes,y:v*eyes,headX:u*head,headY:v*head,lean:u*body};
+  motion.watch={x:gaze.x*eyes,y:gaze.y*eyes,headX:u*head,headY:v*head,lean:u*body};
   motion.angle=motion.angle*(1-head)+.13*u*head;
   motion.arc+=.32*u*head;
   motion.curiosity=.72*strength;
