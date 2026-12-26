@@ -27,7 +27,8 @@ function useMedia(query: string) {
 }
 
 export function HollowCompanion({page,covered}: {page: ModuleId; covered: boolean}) {
-  const {scope,tone} = useHollow();
+  const {scope,tone,invitations} = useHollow();
+  const [initiative]=useState(createInitiative);
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
   const compact = useMedia("(max-width: 900px), (max-height: 660px)");
   const ready = useMindStore(s=>s.onboardingComplete);
@@ -41,7 +42,7 @@ export function HollowCompanion({page,covered}: {page: ModuleId; covered: boolea
   const side = page==="stacker" || page==="typing" || page==="orbit";
   const route: Route = reduced || scope==="fixed" ? "fixed" : compact ? (composer ? "fixed" : "side") :
     composer ? "mind" : side ? "side" : "main";
-  return <Companion followEnabled={scope==="all" && !reduced} {...{page,route,composer,tone,covered,reduced,activity}} />;
+  return <Companion initiative={initiative} invitations={invitations} followEnabled={scope==="all" && !reduced} {...{page,route,composer,tone,covered,reduced,activity}} />;
 }
 
 // Use the actual edges of the shell. No collision or layout reads during ordinary animation.
@@ -73,12 +74,11 @@ function locate(root: Element, route: Route, composer: boolean, page:ModuleId): 
   return fallback;
 }
 
-function Companion({followEnabled,page,route,composer,tone,covered,reduced,activity}: {
-  followEnabled:boolean; page:ModuleId; route:Route; composer:boolean; tone:Tone; covered:boolean; reduced:boolean; activity:Activity;
+function Companion({initiative,invitations,followEnabled,page,route,composer,tone,covered,reduced,activity}: {
+  initiative:ReturnType<typeof createInitiative>; invitations:boolean; followEnabled:boolean; page:ModuleId; route:Route; composer:boolean; tone:Tone; covered:boolean; reduced:boolean; activity:Activity;
 }) {
   const ref=useRef<HTMLCanvasElement>(null);
   const [memory]=useState(createTemperament);
-  const [initiative]=useState(createInitiative);
   const hit=useRef<HTMLButtonElement>(null);
   const lastDraw=useRef<(Position & {page:ModuleId; travelling:boolean}) | null>(null);
   const event=useRef(activity);
@@ -106,6 +106,16 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
       }
       return invited;
     });
+    let silence=0;
+    const attention=new AbortController();
+    function interrupt(e?:Event){
+      if(e?.target===target) return;
+      silence=0;
+      initiative.stop();
+    }
+    for(const name of ["pointerdown","keydown","input","scroll","wheel"]){
+      document.addEventListener(name,interrupt,{capture:true,passive:true,signal:attention.signal});
+    }
     let dirty=true, roaming=false, recall=-1, returned=-1, hidden=false;
     let pose:Pose="idle", weights=Hollow.weights(pose), origin=weights, changed=0;
     const invalidate=()=>{dirty=true;};
@@ -115,6 +125,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
     let ledges: ReturnType<typeof dividers> = [];
     let riding: {id:string;y:number}|undefined;
     function retire(){
+      interrupt();
       if(roaming) returned=clock;
       riding=agent=undefined;
       roaming=false;
@@ -270,11 +281,13 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
         motion.curiosity=Math.max(light,motion.curiosity ?? 0);
       }
       const state=canvas.dataset.state;
-      const available=!reduced && !interacting && !busy && !reaction && !writing && !departure &&
-        page!=="typing" && page!=="orbit" && page!=="stacker" && quiet>=8;
+      const free=invitations && !reduced && !busy && !reaction && !writing && !departure &&
+        page!=="typing" && page!=="orbit" && page!=="stacker";
+      silence=free && !interacting ? silence+seconds : 0;
+      const available=silence>=8 && quiet>=8;
       const grounded=state==="idle" || state==="look" || state==="drowsy" ||
         (state==="walk" && !motion.walk?.air && !motion.walk?.gaze && (motion.walk?.turn ?? 0)<.001 && opacity===1);
-      const invitation=actions.pressing && initiative.active ? initiative.active :
+      const invitation=free && actions.pressing && initiative.active ? initiative.active :
         initiative.tick(seconds,actions.mood,available,grounded);
       if(invitation){
         const {pose:gesture,hop}=invitePose(invitation.mood,invitation.time);
@@ -306,6 +319,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
       }
     }
     function sync(){
+      interrupt();
       cancelAnimationFrame(frame);
       last=0;
       dirty=true;
@@ -323,6 +337,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
     sync();
     return ()=>{
       cancelAnimationFrame(frame);
+      attention.abort();
       initiative.stop();
       actions.dispose();
       pointer?.dispose();
@@ -338,7 +353,7 @@ function Companion({followEnabled,page,route,composer,tone,covered,reduced,activ
       window.removeEventListener("blur",sync);
       window.removeEventListener("resize",invalidate);
     };
-  },[initiative,memory,followEnabled,page,route,composer,tone,covered,reduced]);
+  },[invitations,initiative,memory,followEnabled,page,route,composer,tone,covered,reduced]);
   return <>
     <canvas ref={ref} hidden={covered} className="void-hollow" data-route={route} data-tone={tone} aria-hidden="true"/>
     <button ref={hit} hidden type="button" className="hollow-touch" aria-label="Greet Hollow" aria-description="Drag to move, or use arrow keys then Enter to place. Escape cancels."/>

@@ -4,15 +4,16 @@ import { readStoredJson, writeStoredJson } from "../../lib/persistence";
 const key = "void.hollow.v1";
 export type Scope = "all" | "mind" | "fixed" | "off";
 export type Tone = "mood" | "violet";
-type Options = { scope: Scope; tone: Tone };
+type Options = { scope: Scope; tone: Tone; invitations:boolean };
 
 const saved = readStoredJson<Partial<Options> | null>(key, null);
 export const useHollow = create<Options & { change(update: Partial<Options>): void }>((set, get) => ({
+  invitations:saved?.invitations!==false,
   scope: saved?.scope === "mind" || saved?.scope === "fixed" || saved?.scope === "off" ? saved.scope : "all",
   tone: saved?.tone === "violet" ? "violet" : "mood",
   change(update) {
-    const { scope, tone } = get();
-    writeStoredJson(key, { scope, tone, ...update });
+    const { scope, tone, invitations } = get();
+    writeStoredJson(key, { scope, tone, invitations, ...update });
     set(update);
   },
 }));

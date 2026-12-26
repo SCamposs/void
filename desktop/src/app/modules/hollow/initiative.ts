@@ -47,8 +47,8 @@ export function answerPose(mood:Mood,remaining:number){
 export function createInitiative(random=Math.random){
   let remaining=18+random()*17;
   let active:{mood:Mood;time:number}|undefined;
-  function stop(){
-    if(active) remaining=90+random()*60;
+  function stop(missed=false){
+    if(active) remaining=missed ? 180+random()*120 : 90+random()*60;
     active=undefined;
   }
   function accept(){
@@ -63,7 +63,7 @@ export function createInitiative(random=Math.random){
     }
     if(active){
       active.time+=dt;
-      if(active.time>=invitationLength) stop();
+      if(active.time>=invitationLength) stop(true);
     } else {
       remaining=Math.max(0,remaining-dt);
       if(!remaining && grounded) active={mood,time:0};

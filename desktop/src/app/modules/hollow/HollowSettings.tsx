@@ -2,7 +2,7 @@ import { Select } from "../../components/ui/Controls";
 import { useHollow } from "./preferences";
 
 export function HollowSettings() {
-  const {scope,tone,change} = useHollow();
+  const {scope,tone,invitations,change} = useHollow();
   return <section data-hollow-panel="" className="border border-[var(--border)] p-4">
     <h2 className="font-medium">Hollow</h2>
     <p className="mt-2 text-xs text-[var(--muted)]">Choose where Hollow explores when idle. Reduced motion keeps him seated.</p>
@@ -27,6 +27,14 @@ export function HollowSettings() {
           <option value="violet">Original violet</option>
         </Select>
       </div>
+      <div className="grid gap-2">
+        <span>Invitations</span>
+        <Select label="Hollow invitations" value={invitations ? "on" : "off"} onValueChange={value=>change({invitations:value==="on"})}>
+          <option value="on">When idle</option>
+          <option value="off">Off</option>
+        </Select>
+      </div>
     </div>
+    <p className="mt-2 text-xs text-[var(--muted)]">Hollow can make a quiet gesture during a pause. Reduced motion turns invitations off.</p>
   </section>;
 }

@@ -30,3 +30,15 @@ it("accepts the original mood once and never repeats a missed invitation immedia
   expect(plan.accept()).toBeUndefined();
   expect(plan.tick(30,"calm",true,true)).toBeUndefined();
 });
+
+it("pauses the countdown while busy and waits longer after a missed invitation",()=>{
+  const plan=createInitiative(()=>0);
+  plan.tick(600,"curious",false,true);
+  expect(plan.tick(17,"curious",true,true)).toBeUndefined();
+  expect(plan.tick(1,"curious",true,true)).toBeDefined();
+  plan.tick(invitationLength,"curious",true,true);
+  expect(plan.tick(179,"curious",true,true)).toBeUndefined();
+  expect(plan.tick(1,"curious",true,true)).toBeDefined();
+  expect(plan.tick(.01,"curious",false,true)).toBeUndefined();
+  expect(plan.accept()).toBeUndefined();
+});
