@@ -49,6 +49,49 @@ const Hollow = (() => {
     walk.bob += 1.65*settle
   }
 
+  // A passing pointer changes the eyes only. Never steer the route or wake the agent.
+  function pointer(surface) {
+    let target, until=0, x=0, y=0
+    const host=surface || window
+    function clear() { target=undefined; x=y=0 }
+    function move(e) {
+      if(e.pointerType==='touch' || e.buttons) return clear()
+      const rect=surface?.getBoundingClientRect()
+      target=rect ? [(e.clientX-rect.left)*surface.width/rect.width,
+        (e.clientY-rect.top)*surface.height/rect.height] : [e.clientX,e.clientY]
+      until=performance.now()+850
+    }
+    function glance(pose,px,py,angle,mirror,size,dt) {
+      const w=pose.walk
+      if(!w || w.focus || w.air || pose.sleep) return clear()
+      if(performance.now()>until) target=undefined
+      let tx=0,ty=0
+      if(target) {
+        const dx=(target[0]-px)/size, dy=(target[1]-py)/size
+        const u=mirror*(dx*Math.cos(angle)+dy*Math.sin(angle))
+        const v=dy*Math.cos(angle)-dx*Math.sin(angle)+.58
+        const distance=Math.hypot(u,v)
+        const strength=ease(clamp((3-distance)/1.6))/Math.max(.55,distance)
+        tx=u*strength;ty=v*strength
+      }
+      const follow=1-Math.exp(-dt*10)
+      x+=follow*(tx-x);y+=follow*(ty-y)
+      const free=(1-w.gaze)*(1-w.turn)*(1-w.settle)
+      w.lookX=x*free;w.lookY=y*free
+      pose.angle+=.11*w.lookX
+      pose.curiosity=Math.max(pose.curiosity||0,.38*Math.hypot(w.lookX,w.lookY))
+    }
+    host.addEventListener('pointermove',move)
+    host.addEventListener('pointerleave',clear)
+    window.addEventListener('blur',clear)
+    function dispose(){
+      host.removeEventListener('pointermove',move)
+      host.removeEventListener('pointerleave',clear)
+      window.removeEventListener('blur',clear)
+    }
+    return {glance,dispose}
+  }
+
   const expressive = ['#000000','#101116','#252338','#494568','#756EB0','#A49CDF','#D3CAFF','#F3F7FC']
   function tint(a,b,t) {
     const channels=[1,3,5].map(i=>Math.round(mix(parseInt(a.slice(i,i+2),16),parseInt(b.slice(i,i+2),16),t)))
@@ -84,8 +127,8 @@ const Hollow = (() => {
     for(let i=pad; i<size+pad; i++) {
       const x = (i-pad+.5)*px-16
       const dx = x-cx
-      const eyeY = (3.5-3.7*gaze-.45*p+.24*blink+dx*(Math.abs(angle-.26*gaze)<.03 ? 0 : sin)+.65*drowsy-.65*reply)/cos
-      const eyeX = Math.abs(dx*cos+eyeY*sin-.5*p-(walk ? 2.35*(1-walk.focus)+1.45*gaze : 0))
+      const eyeY = (3.5+3.6*(walk?.lookY||0)-3.7*gaze-.45*p+.24*blink+dx*(Math.abs(angle-.26*gaze)<.03 ? 0 : sin)+.65*drowsy-.65*reply)/cos
+      const eyeX = Math.abs(dx*cos+eyeY*sin-.5*p-(walk ? 2.35*(1-walk.focus)+1.45*gaze+3.25*(walk.lookX||0) : 0))
       const curve = (.82*sleep+.28*drowsy)*Math.max(0,1-Math.abs(eyeX-3.35)/1.65)
       const row = pad+Math.floor((cy+eyeY+curve)*scale)
       for(let j=0;j<size+pad;j++) {
@@ -185,7 +228,7 @@ const Hollow = (() => {
     }
     return seat
   }
-  return {motion, anticipate, draw, states, weights, blend}
+  return {motion, anticipate, pointer, draw, states, weights, blend}
 })()
 // Autonomous choices on a network of safe resting spots.
 // Every edge is traversable in either direction, including ballistic jumps.

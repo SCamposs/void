@@ -77,6 +77,7 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
     const canvas=ref.current!;
     const ctx=canvas.getContext("2d");
     if (!ctx || covered) return;
+    const pointer = route === "fixed" ? undefined : Hollow.pointer();
     const root=canvas.closest(".void-app")!;
     let bounds:Bounds|null=null, agent:ReturnType<typeof Wander.create>|undefined;
     let frame=0, last=0, clock=0, quiet=0, writing=0, reaction=0, previous=event.current;
@@ -165,6 +166,7 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
         motion=Hollow.motion(clock,weights,reduced);
         if(reaction && signal==="error") motion.angle=.22;
       }
+      pointer?.glance(motion, left + x, top + y, angle, mirror, size, dt);
       const anchor=Hollow.draw(ctx!,size,motion,tone);
       canvas.style.opacity=String(fading ? 1-(clock-recall)/.13 : Math.min(1,(clock-returned)/.16));
       canvas.style.transform="translate("+Math.round(left+x)+"px,"+Math.round(top+y)+"px) rotate("+angle+"rad) scaleX("+mirror+") translate(-50%,-"+anchor+"px)";
@@ -189,6 +191,7 @@ function Companion({route,composer,tone,covered,reduced,activity}: {
     sync();
     return ()=>{
       cancelAnimationFrame(frame);
+      pointer?.dispose();
       observer.disconnect();
       resize.disconnect();
       document.removeEventListener("input",input);

@@ -1,6 +1,10 @@
 export type Pose = "idle" | "listen" | "think" | "reply" | "sleep" | "drowsy";
 type Motion = { angle: number; blink: number; arc: number; curiosity?: number };
 export const Hollow: {
+  pointer(): {
+    glance(pose: Motion, x: number, y: number, angle: number, mirror: number, size: number, dt: number): void;
+    dispose(): void;
+  };
   weights(name: Pose): number[];
   blend(from: number[], to: number[], t: number): number[];
   motion(time: number, weights: number[], still?: boolean, wake?: number): Motion;
