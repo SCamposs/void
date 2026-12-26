@@ -1,3 +1,4 @@
+import { HollowCompanion } from "./modules/hollow/HollowCompanion";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { ArrowRight, AudioLines, BookOpen, Home as HomeIcon, Keyboard, Layers3, PanelLeft, Search, Settings, X } from "lucide-react";
@@ -29,7 +30,7 @@ function Home({ jump }: { jump(module: ModuleId): void }) {
   return <ScrollSurface label="Home"><div className="void-home">
     <section className="home-intro"><VoidMark className="home-mark" /><h1>A little space to focus.</h1><p>Practice, explore, or take a moment to think.</p></section>
     <section className="home-destinations" aria-label="Modules">{destinations.filter((item) => item.id !== "home" && item.id !== "settings").map(({ id, label, icon: Icon, detail }) =>
-      <Button key={id} className="home-destination" onClick={() => jump(id)}><Icon size={20} aria-hidden="true" /><span><strong>{label}</strong><small>{detail}</small></span><ArrowRight size={17} aria-hidden="true" /></Button>
+      <Button key={id} data-destination={id} className="home-destination" onClick={() => jump(id)}><Icon size={20} aria-hidden="true" /><span><strong>{label}</strong><small>{detail}</small></span><ArrowRight size={17} aria-hidden="true" /></Button>
     )}</section>
     <Button className="home-shortcut" onClick={() => window.dispatchEvent(new CustomEvent("void:open-navigation"))}><Search size={14} aria-hidden="true" />Find your way<kbd>Ctrl K</kbd></Button>
   </div></ScrollSurface>;
@@ -90,6 +91,7 @@ export function App() {
       <Input ref={searchRef} aria-label="Search modules" placeholder="Find a module…" value={query} onChange={(event) => setQuery(event.target.value)} />
       <div className="palette-results">{destinations.filter((item) => `${item.label} ${item.detail}`.toLowerCase().includes(query.toLowerCase())).map(({ id, label, icon: Icon, detail }) => <Button key={id} onClick={() => jump(id)}><Icon size={18} aria-hidden="true" /><span><strong>{label}</strong><small>{detail}</small></span><ArrowRight size={15} aria-hidden="true" /></Button>)}{!destinations.some((item) => `${item.label} ${item.detail}`.toLowerCase().includes(query.toLowerCase())) && <p role="status">No modules found.</p>}</div>
     </Dialog.Popup></Dialog.Portal></Dialog.Root>
+    <HollowCompanion page={module} covered={showIntro || showPalette} />
     <BootIntro visible={showIntro} onSkip={() => setShowIntro(false)} />
     <UpdateDialog enabled={!showIntro} />
   </div></TooltipProvider>;

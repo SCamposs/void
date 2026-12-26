@@ -5,6 +5,7 @@ export type LockCause = "gravity" | "soft-drop" | "hard-drop";
 export type TSpinKind = "none" | "mini" | "full";
 
 export type LastClearEvent = {
+  points: number;
   id: number;
   pieceId: number;
   lines: number;
@@ -380,13 +381,15 @@ export class StackerEngine {
     const wasBackToBack = difficult && prevB2B >= 1;
 
     if (cleared > 0 || tSpinKind !== "none") {
-      this.score += this.scoreForClear(
+      const points = this.scoreForClear(
         cleared,
         tSpinKind,
         isPerfectClear,
         wasBackToBack,
       );
+      this.score += points;
       this.lastClearEvent = {
+        points,
         id: ++this.clearEventId,
         pieceId: lockedPieceId,
         lines: cleared,

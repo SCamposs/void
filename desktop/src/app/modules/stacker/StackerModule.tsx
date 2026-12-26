@@ -1,5 +1,7 @@
+import { reportSignal } from "../hollow/signals";
+import { stackerOutcome, scoringRun } from "./milestones";
 import { Button, SwitchControl, Disclosure, DisclosureBody, DisclosureTitle, Input, Select, Slider } from "../../components/ui/Controls";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { StackerEngine, type LastClearEvent, type Snapshot } from "./engine";
 import { advanceRepeat } from "./handling";
 import { prepareStackerReferenceAudio, stackerOutput } from "./referenceAudio";
@@ -111,7 +113,7 @@ function clearLabel(lines: number): string {
   return `${lines} LINES`;
 }
 
-function clearTone(clear: LastClearEvent): string {
+function clearTone(clear: Omit<LastClearEvent,"points">): string {
   if (clear.isPerfectClear) return "#f2efe5";
   if (clear.tSpinKind === "mini") return "#d8e0eb";
   if (clear.isTSpin) return "#ebe7de";
@@ -336,6 +338,7 @@ export function StackerModule() {
   const engineRef = useRef(new StackerEngine("endless"));
   const lastFrame = useRef(performance.now());
   const lastClearId = useRef(0);
+  const streakPoints = useRef(0);
   const audio = useRef<AudioContext | null>(null);
   const lastAudioResumeAttemptRef = useRef(0);
   const keyHeld = useRef({ left: false, right: false, down: false });
@@ -772,6 +775,8 @@ export function StackerModule() {
       if (snap.lastClear && snap.lastClear.id !== lastClearId.current) {
         const clear = snap.lastClear;
         lastClearId.current = clear.id;
+        streakPoints.current=(clear.combo<=1 ? 0 : streakPoints.current)+clear.points;
+        if(!isRunFinished && scoringRun(clear.combo,streakPoints.current)) reportSignal("stacker","impressed");
         const clearText = clear.tSpinKind === "mini"
           ? `T-SPIN MINI ${clearLabel(clear.lines)}`
           : clear.isTSpin
@@ -1067,6 +1072,11 @@ export function StackerModule() {
   };
 
   const doneSprint = mode === "sprint" && state.lines >= 40;
+  // A key press can finish the run before the next frame records its history.
+  const finishedOutcome=doneSprint || state.isGameOver ? stackerOutcome(mode,state.lines) : null;
+  useLayoutEffect(()=>{
+    if(finishedOutcome) reportSignal("stacker",finishedOutcome);
+  },[finishedOutcome]);
   const sprintLinesLeft = mode === "sprint" ? Math.max(0, 40 - state.lines) : null;
   const sprintBestMs =
     sprintHistory.length > 0 ? Math.min(...sprintHistory.map((entry) => entry.ms)) : null;
@@ -1146,7 +1156,7 @@ export function StackerModule() {
       </aside>
       <div className="stacker-center">
         <div className="stacker-clock"><span>{mode === "sprint" ? "40 line sprint" : "Endless"}</span><strong>{formatMs(mode === "sprint" ? sprintElapsedMs : runElapsedMs)}</strong></div>
-        <div className={`stacker-board-frame ${countdownStep !== null ? "stacker-countdown-board" : ""}`} style={{ background: BOARD_BACKGROUNDS[boardBackground] }}>
+        <div data-hollow-watch={!settingsOpen && !finishedOutcome && (countdownStep===1 || countdownStep==="GO" || !state.isPaused) || undefined} className={`stacker-board-frame ${countdownStep !== null ? "stacker-countdown-board" : ""}`} style={{ background: BOARD_BACKGROUNDS[boardBackground] }}>
           <div ref={boardRef} tabIndex={0} className="stacker-board" role="img" aria-label="Stacker playfield" style={{ transform: `translate(${shakeX}px, ${shakeY}px)` }}>
             {grid.flatMap((row, y) => row.map((cell, x) => {
               const tone = pieceShade(cell === 8 ? state.activePiece.id : cell, piecePalette);
@@ -1156,7 +1166,7 @@ export function StackerModule() {
               const background = empty ? "transparent" : ghost ? `color-mix(in srgb, ${tone} ${ghostOpacity * 30}%, transparent)`
                 : pieceSkin === "ice-glass" ? `linear-gradient(145deg, ${tone}, color-mix(in srgb, ${tone} 84%, #141b27))`
                 : pieceSkin === "wireframe" ? "transparent" : tone;
-              return <div key={`${x}-${y}`} data-cell={empty ? "empty" : ghost ? "ghost" : active ? "active" : "settled"} className="stacker-cell"
+              return <div key={`${x}-${y}`} data-hollow-target={active && countdownStep===null || undefined} data-cell={empty ? "empty" : ghost ? "ghost" : active ? "active" : "settled"} className="stacker-cell"
                 style={{ background, ["--piece-tone" as string]: tone, borderColor: empty ? `rgba(218,230,249,${gridIntensity * 0.09})` : ghost ? `color-mix(in srgb, ${tone} ${Math.min(75, ghostOpacity * 220)}%, transparent)` : pieceSkin === "wireframe" ? tone : "rgba(0,0,0,0.24)", boxShadow: !empty && !ghost && pieceSkin === "soft-glow" ? `0 0 6px ${tone}` : !empty && !ghost && pieceSkin === "ice-glass" ? "inset 0 1px rgba(248,252,255,0.65), inset 1px 0 rgba(230,243,255,0.28), inset 0 -1px rgba(9,17,30,0.18)" : "none" }} />;
             }))}
             {!reducedMotion && state.lastLock?.cells?.filter((cell) => cell.y >= 0).map((cell, index) => <div key={`lock-${state.lastLock?.id}-${index}`} className="stacker-lock-flash" style={{ left: `${cell.x * 10}%`, top: `${cell.y * 5}%` }} />)}

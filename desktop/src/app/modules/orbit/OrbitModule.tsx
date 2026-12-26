@@ -113,7 +113,7 @@ export function OrbitModule() {
   const updateSettings = useCallback((next: OrbitSettings) => { setSettings(next); revealControls(); }, [revealControls]);
 
   return <section
-    className="orbit-shell"
+    className="orbit-shell" data-hollow-watch={runtimeState && !failure && !settingsOpen || undefined}
     aria-label="Orbit, an interactive audio-reactive particle field"
     onPointerMove={(event) => { rendererRef.current?.pointerMove(event.clientX, event.clientY); revealControls(); }}
     onPointerLeave={() => rendererRef.current?.pointerLeave()}

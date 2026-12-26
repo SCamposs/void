@@ -8,6 +8,8 @@ import { confirmTypingWord, creditedCharacters, finishTypingRun, newTypingRun, u
 import { generateWordSequence, type TypingLanguage, type TypingVocabulary } from "./words";
 import { TypingResults } from "./TypingResults";
 import { TypingAudio } from "./audio";
+import { reportSignal } from "../hollow/signals";
+import { isRecord, fastAndClean } from "./milestones";
 import "./typing.css";
 
 type Duration = 15 | 30 | 60 | 120;
@@ -49,7 +51,7 @@ const WordFlow = memo(function WordFlow({ run, focused, onFocus }: { run: Typing
         {run.words.map((word, index) => {
           const trace = run.traces[index];
           if (index !== run.index) return <span key={index} data-word={index} className={`typing-word ${trace ? trace.isCorrectWord ? "is-correct" : "is-wrong" : ""}`}>{word}</span>;
-          return <span key={index} data-active data-word={index} className="typing-word is-active">
+          return <span key={index} data-active data-hollow-target data-word={index} className="typing-word is-active">
             {Array.from(word).map((character, i) => <span key={i} className={`${i === run.input.length ? "typing-caret" : ""} ${i < run.input.length ? run.input[i] === character ? "char-correct" : "char-wrong" : ""}`}>{character}</span>)}
             {run.input.slice(word.length).split("").map((character, i) => <span className="char-wrong" key={`extra-${i}`}>{character}</span>)}
             {run.input.length >= word.length && <span className="typing-caret typing-caret-end" />}
@@ -105,6 +107,11 @@ export function TypingModule() {
     document.addEventListener("visibilitychange", tick);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", tick); };
   }, [active, commit, duration]);
+  // Notify before the next paint removes the spectator's view of the field.
+  useLayoutEffect(() => {
+    if (run.finished && !recorded.current && isRecord(computeLiveWpm(score, duration), best, selectedSessions.length))
+      reportSignal("typing","record");
+  }, [run.finished, score, duration, best, selectedSessions.length]);
   useEffect(() => {
     if (!run.finished || recorded.current) return;
     recorded.current = true;
@@ -155,6 +162,7 @@ export function TypingModule() {
     if (!next.finished && next.index >= next.words.length - 40) next = { ...next,
       words: [...next.words, ...generateWordSequence(200, language, vocabulary, practiceWords)] };
     commit(next);
+    if (!next.finished && fastAndClean(next.traces)) reportSignal("typing","impressed");
     if (!next.finished) play(next.traces[next.traces.length - 1]?.isCorrectWord ? "space" : "error");
   };
 
@@ -179,7 +187,7 @@ export function TypingModule() {
           inputRef.current?.focus();
         }}>{sound ? <Volume2 size={17} /> : <VolumeX size={17} />}</Button>
       </header>
-      {!run.finished ? <div className="typing-stage">
+      {!run.finished ? <div className="typing-stage" data-hollow-watch={active ? (duration-elapsed<=2.3 ? "closing" : "playing") : undefined}>
         <div className="typing-live" aria-label="Progresso do teste">
           <span className="typing-timer" role="timer" aria-label="Tempo restante">{String(Math.floor(Math.ceil(duration - elapsed) / 60)).padStart(2, "0")}:{String(Math.ceil(duration - elapsed) % 60).padStart(2, "0")}</span>
           <span>{computeLiveWpm(score, Math.max(1, elapsed)).toFixed(0)} <span className="typing-unit">{speedLabel}</span></span>
