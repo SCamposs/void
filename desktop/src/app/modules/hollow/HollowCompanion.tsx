@@ -1,0 +1,202 @@
+import { useEffect, useRef, useState } from "react";
+import type { ModuleId } from "../../store/appStore";
+import { useMindStore } from "../mind/store";
+import { useHollow, type Tone } from "./preferences";
+import { Hollow, Wander, perimeter, type Pose } from "./runtime.js";
+import "./hollow.css";
+
+type Route = "main" | "mind" | "side" | "fixed";
+type Activity = "idle" | "think" | "reply" | "stopped" | "error";
+type Bounds = { left: number; top: number; width: number; height: number; dock: number; size: number };
+
+function useMedia(query: string) {
+  const [matches,set] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => set(media.matches);
+    media.addEventListener("change",update);
+    return () => media.removeEventListener("change",update);
+  }, [query]);
+  return matches;
+}
+
+export function HollowCompanion({page,covered}: {page: ModuleId; covered: boolean}) {
+  const {scope,tone} = useHollow();
+  const reduced = useMedia("(prefers-reduced-motion: reduce)");
+  const compact = useMedia("(max-width: 900px), (max-height: 660px)");
+  const ready = useMindStore(s=>s.onboardingComplete);
+  const activity = useMindStore((s): Activity => {
+    if (page!=="mind") return "idle";
+    if (s.generation) return s.runtimeState==="generating" ? "reply" : "think";
+    return s.runtimeState==="error" || s.runtimeState==="stopped" ? s.runtimeState : "idle";
+  });
+  if (scope==="off" || (scope==="mind" && page!=="mind")) return null;
+  const composer = ready && page==="mind";
+  const side = page==="stacker" || page==="typing" || page==="orbit";
+  const route: Route = reduced || scope==="fixed" ? "fixed" : compact ? (composer ? "fixed" : "side") :
+    composer ? "mind" : side ? "side" : "main";
+  return <Companion key={page} {...{route,composer,tone,covered,reduced,activity}} />;
+}
+
+// Use the actual edges of the shell. No collision or layout reads during ordinary animation.
+function locate(root: Element, route: Route, composer: boolean): Bounds | null {
+  const main = root.querySelector(".void-main")!;
+  if (main.querySelector(".module-loading")) return null;
+  const bar = root.querySelector(".titlebar-drag-space")!.getBoundingClientRect();
+  const fallback = {left:bar.left,top:bar.top,width:bar.width,height:bar.height,dock:bar.width*.72,size:40};
+  if (composer) {
+    const box = main.querySelector(".mind-composer")?.getBoundingClientRect();
+    const panel = main.querySelector(".mind-conversation")?.getBoundingClientRect();
+    if (!box || !panel) return null;
+    if (box.top-panel.top<48 || box.bottom>main.getBoundingClientRect().bottom+1) return fallback;
+    return {left:panel.left+4,top:panel.top+2,width:panel.width-8,height:box.top-panel.top-2,
+      dock:box.right-panel.left-76,size:48};
+  }
+  if (route==="main") {
+    const area = main.getBoundingClientRect();
+    return {left:area.left+2,top:area.top+2,width:area.width-4,height:area.height-12,
+      dock:area.width*.75,size:36};
+  }
+  if (route==="side") {
+    const nav = root.querySelector(".void-sidebar nav")!.getBoundingClientRect();
+    const bottom = root.querySelector(".sidebar-search")!.getBoundingClientRect().top-11;
+    if (bottom-nav.bottom>=116 && nav.width>=128)
+      return {left:nav.left,top:nav.bottom+8,width:nav.width,height:bottom-nav.bottom-8,
+        dock:nav.width*.62,size:32};
+  }
+  return fallback;
+}
+
+function Companion({route,composer,tone,covered,reduced,activity}: {
+  route:Route; composer:boolean; tone:Tone; covered:boolean; reduced:boolean; activity:Activity;
+}) {
+  const ref=useRef<HTMLCanvasElement>(null);
+  const event=useRef(activity);
+  useEffect(()=>{ event.current=activity; },[activity]);
+  useEffect(()=>{
+    const canvas=ref.current!;
+    const ctx=canvas.getContext("2d");
+    if (!ctx || covered) return;
+    const root=canvas.closest(".void-app")!;
+    let bounds:Bounds|null=null, agent:ReturnType<typeof Wander.create>|undefined;
+    let frame=0, last=0, clock=0, quiet=0, writing=0, reaction=0, previous=event.current;
+    let dirty=true, roaming=false, recall=-1, returned=-1, hidden=false;
+    let pose:Pose="idle", weights=Hollow.weights(pose), origin=weights, changed=0;
+    const invalidate=()=>{dirty=true;};
+    const resize=new ResizeObserver(invalidate);
+    const observer=new MutationObserver(invalidate);
+    observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["inert","open"]});
+    let observed:Element[]=[];
+    function measure(){
+      dirty=false;
+      const items=Array.from(root.querySelectorAll(".void-main,.void-sidebar,.mind-composer,.mind-conversation,.titlebar-drag-space,.sidebar-search"));
+      if(items.length!==observed.length || items.some((item,i)=>item!==observed[i])){
+        resize.disconnect();
+        items.forEach(el=>resize.observe(el));
+        observed=items;
+      }
+      hidden=Boolean(document.querySelector('[role="dialog"],[role="alertdialog"],[role="listbox"],.void-dialog-backdrop,:fullscreen'));
+      const box=locate(root,route,composer);
+      if(!box || !bounds || box.width!==bounds.width || box.height!==bounds.height || box.dock!==bounds.dock){
+        agent=undefined;
+        roaming=false;
+        recall=-1;
+        quiet=0;
+      }
+      bounds=box;
+    }
+    function paint(now:number){
+      frame=requestAnimationFrame(paint);
+      const geometryChanged=dirty;
+      if(!dirty && last && now-last<(reduced?100:32)) return;
+      const dt=last ? Math.min(.1,(now-last)/1000) : 0;
+      last=now;
+      if(dirty) measure();
+      canvas.hidden=hidden || !bounds;
+      if(hidden || !bounds) return;
+      clock+=dt;
+      quiet+=dt;
+      const signal=event.current;
+      if(signal!==previous){
+        previous=signal;
+        quiet=writing=0;
+        reaction=signal==="error" || signal==="stopped" ? 1.4 : 0;
+      }
+      writing=Math.max(0,writing-dt);
+      reaction=Math.max(0,reaction-dt);
+      const busy=signal==="think" || signal==="reply";
+      if(busy) quiet=0;
+      const {left,top,width,height,dock,size}=bounds;
+      let x=dock,y=height,angle=0,mirror=1;
+      let motion: ReturnType<typeof Hollow.motion>;
+      const canWalk=route!=="fixed" && width>=size*4 && height>=size*3 &&
+        dock>size+.24*(width-size*2) && dock<width-size;
+      const explore=canWalk && quiet>=(composer?8:4);
+      if(roaming && !explore && recall<0) recall=clock;
+      const fading=recall>=0 && clock-recall<.13;
+      if(explore || fading){
+        agent??=Wander.create(Math.random,perimeter(width,height,dock,size));
+        roaming=true;
+        if(!fading) agent.tick(dt);
+        const view=agent.view();
+        ({x,y,angle}=view.point);
+        mirror=view.mirror;
+        motion=view.pose;
+        motion.curiosity=view.curiosity*(view.phase==="look" ? .48 : .12);
+        canvas.dataset.state=view.phase;
+      } else {
+        if(roaming){
+          returned=clock;
+          recall=-1;
+          roaming=false;
+          agent=undefined;
+        }
+        const next:Pose=busy ? signal : writing || reaction ? "listen" :
+          quiet>=60 ? "sleep" : quiet>=40 ? "drowsy" : "idle";
+        if(next!==pose){
+          origin=weights;
+          pose=next;
+          changed=clock;
+        }
+        const state=reaction ? signal : pose;
+        if(reduced && !geometryChanged && canvas.dataset.state===state) return;
+        canvas.dataset.state=state;
+        weights=Hollow.blend(origin,Hollow.weights(pose),reduced?1:(clock-changed)/.42);
+        motion=Hollow.motion(clock,weights,reduced);
+        if(reaction && signal==="error") motion.angle=.22;
+      }
+      const anchor=Hollow.draw(ctx!,size,motion,tone);
+      canvas.style.opacity=String(fading ? 1-(clock-recall)/.13 : Math.min(1,(clock-returned)/.16));
+      canvas.style.transform="translate("+Math.round(left+x)+"px,"+Math.round(top+y)+"px) rotate("+angle+"rad) scaleX("+mirror+") translate(-50%,-"+anchor+"px)";
+    }
+    function input(e:Event){
+      if(e.target instanceof HTMLTextAreaElement && e.target.closest(".mind-composer")){
+        writing=3.2;
+        quiet=reaction=0;
+      }
+    }
+    function sync(){
+      cancelAnimationFrame(frame);
+      last=0;
+      dirty=true;
+      if(!document.hidden && document.hasFocus()) frame=requestAnimationFrame(paint);
+    }
+    document.addEventListener("input",input);
+    document.addEventListener("visibilitychange",sync);
+    window.addEventListener("focus",sync);
+    window.addEventListener("blur",sync);
+    window.addEventListener("resize",invalidate);
+    sync();
+    return ()=>{
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      resize.disconnect();
+      document.removeEventListener("input",input);
+      document.removeEventListener("visibilitychange",sync);
+      window.removeEventListener("focus",sync);
+      window.removeEventListener("blur",sync);
+      window.removeEventListener("resize",invalidate);
+    };
+  },[route,composer,tone,covered,reduced]);
+  return <canvas ref={ref} hidden={covered} className="void-hollow" data-route={route} data-tone={tone} aria-hidden="true"/>;
+}

@@ -1,0 +1,22 @@
+export type Pose = "idle" | "listen" | "think" | "reply" | "sleep" | "drowsy";
+type Motion = { angle: number; blink: number; arc: number; curiosity?: number };
+export const Hollow: {
+  weights(name: Pose): number[];
+  blend(from: number[], to: number[], t: number): number[];
+  motion(time: number, weights: number[], still?: boolean, wake?: number): Motion;
+  draw(context: CanvasRenderingContext2D, size: number, pose: Motion, tone?: "mood" | "violet"): number;
+};
+interface Network { readonly stops: number[] }
+export function perimeter(width: number, height: number, dock: number, size: number): Network;
+export const Wander: {
+  create(random: () => number, network: Network): {
+    tick(dt: number): void;
+    view(): {
+      point: { x: number; y: number; angle: number };
+      pose: Motion;
+      mirror: number;
+      phase: string;
+      curiosity: number;
+    };
+  };
+};

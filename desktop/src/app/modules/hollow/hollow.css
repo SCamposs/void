@@ -1,0 +1,24 @@
+.void-hollow {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  image-rendering: pixelated;
+  z-index: 3;
+  user-select: none;
+}
+.void-app:has(.void-hollow) .mind-composer { margin-top: 48px; }
+.void-app:has(.void-hollow[data-route="mind"]) .mind-conversation > :is(.mind-messages,.mind-empty,.mind-mini-notice) {
+  margin-inline: 48px;
+}
+.void-app:has(.void-hollow[data-route="mind"]) .mind-conversation {
+  padding-top: 48px;
+}
+.void-app:has(.void-hollow[data-route="main"]) .void-main {
+  padding: 40px;
+}
+/* Reuse the existing Home gutters for the walking path. */
+.void-app:has(.void-hollow[data-route="main"]) .void-home {
+  max-width: 1000px;
+  padding: 24px 24px 0;
+}

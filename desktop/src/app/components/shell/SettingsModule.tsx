@@ -1,3 +1,4 @@
+import { HollowSettings } from "../../modules/hollow/HollowSettings";
 import { useConfirm } from "../ui/use-confirm";
 import { Button, FileButton, Disclosure, DisclosureBody, DisclosureTitle } from "../ui/Controls";
 import { useState } from "react";
@@ -25,6 +26,7 @@ export function SettingsModule() {
 
     <div className="space-y-3">
       <UpdatePanel />
+      <HollowSettings />
 
       <Disclosure className="border border-[var(--border)] p-4">
         <DisclosureTitle className="cursor-pointer font-medium">Local data</DisclosureTitle><DisclosureBody>

@@ -1,3 +1,4 @@
+import { HollowCompanion } from "./modules/hollow/HollowCompanion";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { ArrowRight, AudioLines, BookOpen, Home as HomeIcon, Keyboard, Layers3, PanelLeft, Search, Settings, X } from "lucide-react";
@@ -90,6 +91,7 @@ export function App() {
       <Input ref={searchRef} aria-label="Search modules" placeholder="Find a module…" value={query} onChange={(event) => setQuery(event.target.value)} />
       <div className="palette-results">{destinations.filter((item) => `${item.label} ${item.detail}`.toLowerCase().includes(query.toLowerCase())).map(({ id, label, icon: Icon, detail }) => <Button key={id} onClick={() => jump(id)}><Icon size={18} aria-hidden="true" /><span><strong>{label}</strong><small>{detail}</small></span><ArrowRight size={15} aria-hidden="true" /></Button>)}{!destinations.some((item) => `${item.label} ${item.detail}`.toLowerCase().includes(query.toLowerCase())) && <p role="status">No modules found.</p>}</div>
     </Dialog.Popup></Dialog.Portal></Dialog.Root>
+    <HollowCompanion page={module} covered={showIntro || showPalette} />
     <BootIntro visible={showIntro} onSkip={() => setShowIntro(false)} />
     <UpdateDialog enabled={!showIntro} />
   </div></TooltipProvider>;

@@ -1,0 +1,68 @@
+import { test, expect } from "@playwright/test";
+import { DEFAULT_MIND_STATE } from "../src/app/modules/mind/storage";
+
+test("Hollow follows navigation, yields to dialogs and remembers appearance", async ({page}) => {
+  await page.goto("/");
+  const hollow = page.locator(".void-hollow");
+  await expect(hollow).toBeVisible();
+  await expect(hollow).toHaveCSS("pointer-events","none");
+  await expect(hollow).toHaveAttribute("data-route","fixed");
+  await page.keyboard.press("Control+k");
+  await expect(hollow).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(hollow).toBeVisible();
+  const nav = page.getByRole("navigation");
+  for (const name of ["Typing","Stacker","Orbit","Library","Settings"]) {
+    await nav.getByRole("button",{name,exact:true}).click();
+    await expect(hollow).toBeVisible();
+    await expect(hollow).toHaveCount(1);
+  }
+  const select = async (label:string,name:string) => {
+    await page.getByLabel(label).click();
+    await page.getByRole("option",{name}).click();
+  };
+  await select("Hollow palette","Original violet");
+  await expect(hollow).toHaveAttribute("data-tone","violet");
+  await select("Hollow presence","Mind only");
+  await expect(hollow).toHaveCount(0);
+  await nav.getByRole("button",{name:"Mind",exact:true}).click();
+  await expect(hollow).toBeVisible();
+  await nav.getByRole("button",{name:"Settings",exact:true}).click();
+  await select("Hollow presence","Hidden");
+  await page.reload();
+  await expect(nav).toBeVisible();
+  await expect(hollow).toHaveCount(0);
+});
+
+test("Hollow explores Home, docks on Mind and follows actual generation events", async ({page})=>{
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.addInitScript(state=>localStorage.setItem("void.mind.state.v1",JSON.stringify(state)),{
+    ...DEFAULT_MIND_STATE,onboardingComplete:true,selectedModelId:"h06",
+    models:[{id:"h06",serverModelId:"h06",displayName:"Fixture",version:"A0",importedAt:"2026-01-01",context:4096,languages:["en"]}]
+  });
+  await page.route("http://127.0.0.1:8080/**",async route=>{
+    if(route.request().url().endsWith("completions")){
+      await new Promise(resolve=>setTimeout(resolve,900));
+      await route.fulfill({status:503,body:"Test interruption"});
+    } else await route.fulfill({json:{data:[{id:"h06"}]}});
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"Skip Intro"}).click();
+  const hollow=page.locator(".void-hollow");
+  await expect(hollow).toHaveAttribute("data-state","walk",{timeout:8000});
+  await page.getByRole("navigation").getByRole("button",{name:"Mind",exact:true}).click();
+  const field=page.getByRole("textbox",{name:"Message",exact:true});
+  await field.fill("Hello");
+  await expect(hollow).toHaveAttribute("data-state","listen");
+  await expect(hollow).toHaveAttribute("data-route","mind");
+  await field.press("Enter");
+  await expect(hollow).toHaveAttribute("data-state","think");
+  await page.getByRole("button",{name:"Stop",exact:true}).click();
+  await expect(hollow).toHaveAttribute("data-state","stopped");
+  await field.fill("Again");
+  await field.press("Enter");
+  await expect(hollow).toHaveAttribute("data-state","error");
+  await page.setViewportSize({width:720,height:560});
+  await expect(hollow).toHaveAttribute("data-route","fixed");
+  await expect(hollow).toBeVisible();
+});
