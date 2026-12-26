@@ -60,3 +60,18 @@ it("favors the familiar divider but can still explore elsewhere",()=>{
   expect(h.preferredSeat("home")).toBe("typing");
   expect(visit(.01).point.label).toBe("edge");
 });
+
+it("clears partial usage, saved seats and existing route weights",()=>{
+  let saved:unknown;
+  const h=createHabits(null,data=>saved=structuredClone(data));
+  const places=h.places("home")!;
+  h.spend("typing",39);
+  places.rest("typing");
+  places.rest("typing");
+  expect(h.summary().corners).toEqual([{id:"home",spot:"typing"}]);
+  h.clear();
+  expect(places.weight("typing")).toBe(0);
+  expect(createHabits(saved,()=>{}).summary().hasData).toBe(false);
+  h.spend("typing",21);
+  expect(h.favorite()).toBeUndefined();
+});

@@ -83,6 +83,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
   initiative:ReturnType<typeof createInitiative>; invitations:boolean; followEnabled:boolean; page:ModuleId; route:Route; composer:boolean; tone:Tone; covered:boolean; reduced:boolean; activity:Activity;
 }) {
   const ref=useRef<HTMLCanvasElement>(null);
+  const learning=useHollow(s=>s.learning);
   const [spectator]=useState(createSpectator);
   const [memory]=useState(createTemperament);
   const hit=useRef<HTMLButtonElement>(null);
@@ -104,7 +105,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
     let bounds:Bounds|null=null, agent:ReturnType<typeof Wander.create>|undefined;
     let frame=0, last=0, clock=0, quiet=0, writing=0, reaction=0, previous=event.current;
     let silence=0, activeFor=90;
-    const places=habits.places(page);
+    const places=learning ? habits.places(page) : undefined;
     const preferences=places && {...places,rest:(spot:string)=>{
       if(activeFor>0) places.rest(spot);
     }};
@@ -213,7 +214,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       canvas.hidden=hidden || (!bounds && !lastDraw.current);
       if(departure && !hidden) canvas.style.opacity="1";
       if(hidden || !bounds){initiative.stop();actions.cancel();target.hidden=true;return;}
-      if(!departure && route!=="fixed" && activeFor>0){
+      if(learning && !departure && route!=="fixed" && activeFor>0){
         habits.spend(page,Math.min(activeFor,elapsed));
         activeFor-=elapsed;
       }
@@ -342,7 +343,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       }
       watching=false;
       if(stage && !departure && !interacting){
-        const strength=spectator.tick(now,seconds,actions.mood,grounded && state!=="drowsy",closing,!closing && page!=="typing",habits.affinity(page));
+        const strength=spectator.tick(now,seconds,actions.mood,grounded && state!=="drowsy",closing,!closing && page!=="typing",learning ? habits.affinity(page) : 0);
         if(strength){
           watching=true;
           const {eyes,head}=tracker.aim(stage,seconds);
@@ -425,7 +426,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       window.removeEventListener("blur",sync);
       window.removeEventListener("resize",invalidate);
     };
-  },[spectator,invitations,initiative,memory,followEnabled,page,route,composer,tone,covered,reduced]);
+  },[learning,spectator,invitations,initiative,memory,followEnabled,page,route,composer,tone,covered,reduced]);
   return <>
     <canvas ref={ref} hidden={covered} className="void-hollow" data-route={route} data-tone={tone} aria-hidden="true"/>
     <button ref={hit} hidden type="button" className="hollow-touch" aria-label="Greet Hollow" aria-description="Drag to move, or use arrow keys then Enter to place. Escape cancels."/>

@@ -23,7 +23,7 @@ export function createHabits(raw:unknown,save:(data:unknown)=>void){
   }
   const persist=()=>save({usage,seats});
   function spend(page:ModuleId,seconds:number){
-    if(page==="settings" || !(seconds>0)) return;
+    if(page==="settings" || !Number.isFinite(seconds) || seconds<=0) return;
     pending[page]=(pending[page]??0)+seconds;
     if(pending[page]<10) return;
     while(pending[page]>=10){
@@ -66,7 +66,21 @@ export function createHabits(raw:unknown,save:(data:unknown)=>void){
       },
     };
   }
-  return {spend,favorite,affinity,preferredSeat,places};
+  function clear(){
+    for(const id of modules){
+      usage[id]=pending[id]=0;
+      for(const spot of Object.keys(seats[id])) delete seats[id][spot];
+    }
+    persist();
+  }
+  function summary(){
+    const corners=modules.flatMap(id=>{
+      const spot=preferredSeat(id);
+      return spot ? [{id,spot}] : [];
+    });
+    return {favorite:favorite(),corners,hasData:modules.some(id=>usage[id] || pending[id] || Object.keys(seats[id]).length)};
+  }
+  return {spend,favorite,affinity,preferredSeat,places,clear,summary};
 }
 
 export const habits=createHabits(readStoredJson(key,null),data=>writeStoredJson(key,data));
