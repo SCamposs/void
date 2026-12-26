@@ -18,7 +18,7 @@ export function HollowSettings() {
   }
   return <><section data-hollow-panel="" className="border border-[var(--border)] p-4">
     <h2 className="font-medium">Hollow</h2>
-    <p className="mt-2 text-xs text-[var(--muted)]">Choose where Hollow explores when idle. Reduced motion keeps him seated.</p>
+    <p className="mt-2 text-xs text-[var(--muted)]">Hold Hollow or focus him and hold P to pet. Move gently across his head or stay still for a nap. Reduced motion keeps him seated.</p>
     <div className="mt-4 flex flex-wrap gap-4 text-sm">
       <div className="grid gap-2">
         <span>Presence</span>

@@ -44,3 +44,15 @@ test("a small stroke stays on the head, a wider movement becomes a drag",async({
   await page.mouse.up();
   await expect(canvas).not.toHaveAttribute("data-state","held");
 });
+
+test("quiet contact leads to a nap, a stroke wakes without dragging",async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem("void.hollow.bond.v1",JSON.stringify({warmth:9})));
+  const {canvas,x,y}=await open(page);
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await expect(canvas).toHaveAttribute("data-state","nestled",{timeout:12000});
+  await page.mouse.move(x+8,y);
+  await expect(canvas).toHaveAttribute("data-state","pet");
+  await page.mouse.up();
+  await expect(canvas).toHaveAttribute("data-state","idle");
+});

@@ -164,7 +164,7 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
         agent.listen(false);
       }
       return invited;
-    });
+    },()=>bonding ? bond.familiarity() : "new");
     const attention=new AbortController();
     observeSignals(page,result=>{
       if(!stage || hidden || outcome || document.hidden || !document.hasFocus()) return;
