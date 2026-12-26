@@ -41,6 +41,12 @@ const Hollow = (() => {
     const free = (1-walk.focus)*(1-(walk.seat||0))
     walk.gaze = free*ahead(.94)
     walk.lean = free*ahead(.57)
+    // The front foot takes the weight as angular velocity falls back to zero.
+    const past = sample(Math.max(0,time-.32)).angle
+    const braking = direction*(past-2*walk.angle+sample(time+.32).angle)
+    const settle = free*ease(clamp(braking/.45))
+    walk.settle = settle
+    walk.bob += 1.65*settle
   }
 
   const expressive = ['#000000','#101116','#252338','#494568','#756EB0','#A49CDF','#D3CAFF','#F3F7FC']
@@ -66,7 +72,7 @@ const Hollow = (() => {
     ctx.clearRect(0,0,canvas.width,canvas.height)
     const seat = pad + Math.round(size*27/32)
     const cos = Math.cos(angle-.26*gaze), sin = Math.sin(angle-.26*gaze)
-    const orbit = angle*.7 + arc + lean*.22
+    const orbit = angle*.7 + arc + lean*.22 - (walk?.settle||0)*.16
     const ax = Math.cos(orbit), ay = Math.sin(orbit)
     const cx = walk ? 1.2-1.7*walk.focus+lean*2.9 : -1.18*p+1.5*sleep-.65*think-.6*reply
     const cy = walk ? 13.5+walk.bob : 14-Math.round(lift*scale)*px-.55*p+1.55*drowsy+1.3*sleep-.42*reply
@@ -106,7 +112,7 @@ const Hollow = (() => {
           if(Math.abs(u)<5.9-2*sleep && (u< -2.1 || u>-.85) &&
              Math.abs(r-12.75)<Math.max(.47,px*.54)) c = Math.abs(u)>4 ? 6 : 8
         } else if(walk) {
-          const torso = (x-lean*(28-y)*.37)**2/16+((y-24.4-walk.bob)/4.75)**2
+          const torso = (x-lean*(28-y)*.37)**2/16+((y-24.4-walk.bob*.65)/4.75)**2
           if(torso<1) c=torso>.62 ? 3 : 1
         } else if(j<seat) {
           const body = x*x/20+((y-24+lift*.4)/4.1)**2
@@ -142,7 +148,7 @@ const Hollow = (() => {
         limb(x,y,x+1.1,y,false)
       }
       const swing=Math.cos(2*Math.PI*stride)*3.25*(1-focus)
-      limb(2.6+lean*2,23+bob,4+swing*.5+turn*2+lean*3,26.7+bob+turn-air*5-lean*2,true)
+      limb(2.6+lean*2,23+bob,4+swing*.5+turn*2+lean*3+(walk.settle||0)*2,26.7+bob+turn-air*5-lean*2,true)
       limb(-1.5+lean*2,23+bob,mix(-2.6-swing-air*2,1.3,rest),mix(26.7+bob-air*4,22.2,rest),true)
       return pad+size-Math.round(rest*5*scale)
     }
