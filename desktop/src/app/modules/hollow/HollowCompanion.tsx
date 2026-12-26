@@ -10,6 +10,7 @@ import { createTemperament } from "./mood";
 import { createInitiative, invitePose } from "./initiative";
 import { outcomePose, watchDirection, watchPose } from "./outcome";
 import { observeSignals, spectatorModules, type Outcome } from "./signals";
+import { bond } from "./bond";
 import { habits } from "./habits";
 import { createTracker } from "./tracking";
 import { createSpectator } from "./spectator";
@@ -119,9 +120,10 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       watching=false;
       spectator.cancel();
     }
-    const actions=interaction(target,reduced,memory,()=>{
+    const actions=interaction(target,reduced,memory,carrying=>{
       dismiss();
       const invited=initiative.accept();
+      if(!carrying || invited) bond.greet(!!invited);
       if(!roaming) quiet=0;
       if(agent && ["sleep","drowsy"].includes(agent.view().phase)){
         agent.listen(true);
@@ -371,6 +373,10 @@ function Companion({initiative,invitations,followEnabled,page,route,composer,ton
       if(override){
         location=override.location;
         motion=override.motion;
+        if(override.state==="wave" && !reduced){
+          const level=bond.familiarity();
+          if(level!=="new") motion.curiosity=Math.max(motion.curiosity??0,level==="close" ? .78 : .4);
+        }
         canvas.dataset.state=override.state;
         surface=override.surface ?? (override.state==="wave" ? surface : override.state);
       }

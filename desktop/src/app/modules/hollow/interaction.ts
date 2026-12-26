@@ -5,11 +5,11 @@ import type { Seat } from "./landing";
 import { follow, type Position } from "./follow";
 
 export function interaction(button:HTMLButtonElement,reduced:boolean,
-  memory:ReturnType<typeof createTemperament>,onContact:()=>Mood|undefined) {
+  memory:ReturnType<typeof createTemperament>,onContact:(carrying:boolean)=>Mood|undefined) {
   let greeting=0, answering=false;
   let baseMood:Mood="calm", mood:Mood="calm", placedMood:Mood="calm";
-  function contact(){
-    const invited=onContact();
+  function contact(carrying=false){
+    const invited=onContact(carrying);
     answering=invited!==undefined;
     const response=memory.contact(invited ?? baseMood);
     mood=invited ?? response;
@@ -51,7 +51,7 @@ export function interaction(button:HTMLButtonElement,reduced:boolean,
     const y=Math.max(size,Math.min(innerHeight-size*.18,py));
     swing=Math.min(.32,Math.max(-.32,(x-(held?.x ?? x))*.025+swing*.7));
     if(!held){
-      contact();
+      contact(true);
       pickup=age;
       placedMood=mood;
     }
