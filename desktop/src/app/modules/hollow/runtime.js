@@ -429,7 +429,7 @@ function perimeter(width,height,dock,size,ledges=[]) {
         links[other.node].push({to:end,duration:hop.duration,sign:hop.sign,sample:hop.flight})
         links[end].push({to:other.node,duration:hop.duration,sign:-hop.sign,sample:t=>hop.flight(hop.duration-t)})
       }
-      landings.push({node:end,column,x:right,y})
+      landings.push({...onLine(right),node:end,column})
     }
   }
   return {stops,links,point:sample(stops[0]),sheltered:i=>i===0||i===5||seats.has(i),
