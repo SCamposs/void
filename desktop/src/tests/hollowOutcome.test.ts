@@ -1,5 +1,6 @@
+import {Hollow} from "../app/modules/hollow/runtime.js";
 import {expect,it} from "vitest";
-import {outcomePose} from "../app/modules/hollow/outcome";
+import {outcomePose,watchDirection,watchPose} from "../app/modules/hollow/outcome";
 import {isRecord,fastAndClean} from "../app/modules/typing/milestones";
 import {stackerOutcome,scoringRun} from "../app/modules/stacker/milestones";
 import {createSpectator} from "../app/modules/hollow/spectator";
@@ -59,4 +60,34 @@ it("allows another quiet look at Orbit after a minute",()=>{
   s.tick(0,4,"calm",true,false,true);
   expect(s.tick(30000,1,"calm",true,false,true)).toBe(0);
   expect(s.tick(61000,1,"calm",true,false,true)).toBe(1);
+});
+
+it("looks screen-right under all four gravities in either walking direction",()=>{
+  for(const [turn,x,y] of [[0,1,0],[1,0,1],[2,-1,0],[3,0,-1]]){
+    for(const mirror of [-1,1]){
+      const d=watchDirection(100,0,-turn*Math.PI/2,mirror);
+      expect(d.x*mirror).toBeCloseTo(x);
+      expect(d.y).toBeCloseTo(y);
+    }
+  }
+  const pose=outcomePose("record",0)!.pose;
+  watchPose(pose,1,0,.4,false);
+  expect(pose.watch!.x).toBeGreaterThan(pose.watch!.headX);
+  expect(pose.watch!.headX).toBeGreaterThan(pose.watch!.lean);
+});
+
+it("keeps both eyes visible over the seated arm at 32px",()=>{
+  for(const [x,y] of [[0,1],[0,-1],[1,0],[-1,0]]){
+    const pixels=new Map<number,string>();
+    const ctx={
+      canvas:{width:0,height:0},fillStyle:"",
+      clearRect(){pixels.clear();},
+      fillRect(i:number,j:number){pixels.set(j*36+i,this.fillStyle);},
+    };
+    const pose=Hollow.motion(0,Hollow.weights("idle"),true);
+    watchPose(pose,x,y,1,false);
+    Hollow.draw(ctx as unknown as CanvasRenderingContext2D,32,pose,"mood");
+    const eyes=[...pixels].filter(([pos,color])=>pos>=12*36 && color.toLowerCase()==="#f3f7fc");
+    expect(eyes.length).toBeGreaterThanOrEqual(5);
+  }
 });

@@ -30,18 +30,30 @@ export function outcomePose(result:Outcome,time:number){
   return {pose,hop:6*jump,state:result};
 }
 
+// Convert the stage vector to local gravity before mirroring the sprite.
+export function watchDirection(dx:number,dy:number,angle:number,mirror:number){
+  const length=Math.max(1,Math.hypot(dx,dy));
+  const cos=Math.cos(angle),sin=Math.sin(angle);
+  return {x:mirror*(dx*cos+dy*sin)/length,y:(dy*cos-dx*sin)/length};
+}
+
 export function watchPose(motion:ReturnType<typeof Hollow.motion>,u:number,v:number,strength:number,impressed:boolean){
-  motion.watch={x:u,y:v};
-  motion.angle+=.22*u;
+  // Eyes lead, then the head, then the shoulders. Reverse on release.
+  const eyes=Math.min(1,strength*1.9);
+  const head=strength;
+  const body=strength*strength;
+  motion.watch={x:u*eyes,y:v*eyes,headX:u*head,headY:v*head,lean:u*body};
+  motion.angle=motion.angle*(1-head)+.13*u*head;
+  motion.arc+=.32*u*head;
   motion.curiosity=.72*strength;
   if(motion.walk){
-    motion.walk.lean=(motion.walk.lean ?? 0)+.48*u;
-    motion.walk.focus=Math.max(motion.walk.focus,strength);
+    motion.walk.lean=(motion.walk.lean ?? 0)+.46*u*body;
+    motion.walk.focus=Math.max(motion.walk.focus,eyes);
   }
   if(impressed){
     motion.curiosity=strength;
     motion.wake=.78*strength;
-    motion.angle-=.18*u;
+    motion.angle-=.12*u*head;
     motion.arc+=.38*strength;
     return 2.5*strength;
   }

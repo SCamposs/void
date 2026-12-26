@@ -117,8 +117,10 @@ const Hollow = (() => {
     const cos = Math.cos(angle-.26*gaze), sin = Math.sin(angle-.26*gaze)
     const orbit = angle*.7 + arc + lean*.22 - (walk?.settle||0)*.16
     const ax = Math.cos(orbit), ay = Math.sin(orbit)
-    const cx = walk ? 1.2-1.7*walk.focus+lean*2.9 : -1.18*p+1.5*sleep-.65*think-.6*reply
-    const cy = walk ? 13.5+walk.bob : 14-Math.round(lift*scale)*px-.55*p+1.55*drowsy+1.3*sleep-.42*reply
+    const turnX=pose.watch?.headX || 0, turnY=pose.watch?.headY || 0
+    const shoulder=pose.watch?.lean || 0
+    const cx = (walk ? 1.2-1.7*walk.focus+lean*2.9 : -1.18*p+1.5*sleep-.65*think-.6*reply)+turnX*(walk ? 1.1 : 2.35)
+    const cy = (walk ? 13.5+walk.bob : 14-Math.round(lift*scale)*px-.55*p+1.55*drowsy+1.3*sleep-.42*reply)+(turnY>0 ? .45 : 1.35)*turnY
     function dot(i,j,c) {
       ctx.fillStyle = c===8 ? arcLight : palette[tone!=='mood' && c>=3 && c<=6 ? Math.max(3,c-Math.round(sleep)) : c]
       ctx.fillRect(i,j,1,1)
@@ -127,8 +129,8 @@ const Hollow = (() => {
     for(let i=pad; i<size+pad; i++) {
       const x = (i-pad+.5)*px-16
       const dx = x-cx
-      const eyeY = (3.5+3.6*(pose.watch?.y ?? walk?.lookY ?? 0)-3.7*gaze-.45*p+.24*blink+dx*(Math.abs(angle-.26*gaze)<.03 ? 0 : sin)+.65*drowsy-.65*reply)/cos
-      const eyeX = Math.abs(dx*cos+eyeY*sin-.5*p-(walk ? 2.35*(1-walk.focus)+1.45*gaze+3.25*(pose.watch?.x ?? walk.lookX ?? 0) : 3.25*(pose.watch?.x||0)))
+      const eyeY = (3.5+(pose.watch ? (pose.watch.y>0 ? 1.45 : 4.35)*pose.watch.y : 3.6*(walk?.lookY||0))-3.7*gaze-.45*p+.24*blink+dx*(Math.abs(angle-.26*gaze)<.03 ? 0 : sin)+.65*drowsy-.65*reply)/cos
+      const eyeX = Math.abs(dx*cos+eyeY*sin-.5*p-(walk ? 2.35*(1-walk.focus)+1.45*gaze+(pose.watch ? 3.55*pose.watch.x : 3.25*(walk.lookX||0)) : 3.55*(pose.watch?.x||0)))
       const curve = (.82*sleep+.28*drowsy)*Math.max(0,1-Math.abs(eyeX-3.35)/1.65)
       const row = pad+Math.floor((cy+eyeY+curve)*scale)
       for(let j=0;j<size+pad;j++) {
@@ -158,7 +160,7 @@ const Hollow = (() => {
           const torso = (x-lean*(28-y)*.37)**2/16+((y-24.4-walk.bob*.65)/4.75)**2
           if(torso<1) c=torso>.62 ? 3 : 1
         } else if(j<seat) {
-          const body = x*x/20+((y-24+lift*.4)/4.1)**2
+          const body = (x-shoulder*(28-y)*.27)**2/20+((y-24+lift*.4)/4.1)**2
           if(body<1) c=body>.6 ? 4 : x< -2 ? 2 : 1
         }
         if(wake>.05 && Math.abs(r-12.75)<Math.max(.4,px*.53) && dy<8 && c<0)
@@ -208,10 +210,10 @@ const Hollow = (() => {
            joint(2.6,5.2,.8,4.1,8.6,-.3)+gesture*.45,
            joint(24.6,25.7,23,25.7,20.2,25.2)+gesture,true)
     }
-    limb(joint(-2.35,-3.35,-4,-3.8,-3.5,-4.2),
+    limb(joint(-2.35,-3.35,-4,-3.8,-3.5,-4.2)+shoulder,
          joint(24.65,23.65,24.9,25.2,23.8,25.5)-.24*lift,
          joint(1.3,-5.2,-.8,-3.1,-5.1,1.2),
-         joint(22.2,25.7,23,20.4,25.8,25)-.3*lift,true)
+         joint(22.2,25.7,23,20.4,25.8,25)-.3*lift+2.4*Math.max(0,turnY),true)
     if(think>.15) {
       const radius=1.48*think
       for(let k=0;k<4;k++) {

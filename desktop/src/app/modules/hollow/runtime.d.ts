@@ -1,6 +1,6 @@
 export type Pose = "idle" | "listen" | "think" | "reply" | "sleep" | "drowsy";
 type Motion = {
-  watch?:{x:number;y:number}; satellite:number; swing:number; lift:number; wake:number; gesture:number; angle:number; blink:number; arc:number; curiosity?:number;
+  watch?:{x:number;y:number;headX:number;headY:number;lean:number}; satellite:number; swing:number; lift:number; wake:number; gesture:number; angle:number; blink:number; arc:number; curiosity?:number;
   walk?:{stride:number; bob:number; air:number; turn:number; focus:number; seat:number; gaze:number; lean:number};
 };
 export const Hollow: {
