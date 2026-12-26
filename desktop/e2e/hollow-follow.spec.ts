@@ -69,3 +69,50 @@ test("follow preserves position and velocity on a reversal",async ()=>{
   expect(end.vx).toBe(0);
   expect(end.vy).toBe(0);
 });
+
+test("follow holds the last frame while Library loads",async({page})=>{
+  const hollow=await open(page);
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  await page.route(/LibraryModule[^/]*\.(js|tsx)(\?.*)?$/,async route=>{
+    await gate;
+    await route.continue();
+  });
+  const before=await hollow.boundingBox();
+  try{
+    await visit(page,"Library");
+    await expect(page.locator(".module-loading")).toBeVisible();
+    await expect(hollow).toBeVisible();
+    expect(await hollow.boundingBox()).toEqual(before);
+  } finally {release();}
+  await expect(hollow).toHaveAttribute("data-surface","following");
+  await expect(hollow).toHaveAttribute("data-surface","dock");
+});
+
+test("follow respects reduced motion, compact layout and navigation overlays",async({page})=>{
+  const hollow=await open(page);
+  await visit(page,"Typing");
+  await expect(hollow).toHaveAttribute("data-surface","following");
+  await page.setViewportSize({width:780,height:600});
+  await expect(hollow).toHaveAttribute("data-surface","dock");
+  const box=(await hollow.boundingBox())!;
+  expect(box.x+box.width).toBeLessThanOrEqual(780);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  await page.keyboard.press("Control+k");
+  await expect(hollow).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(hollow).toBeVisible();
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await expect(hollow).toHaveAttribute("data-route","fixed");
+  await visit(page,"Settings");
+  await expect(hollow).toHaveAttribute("data-surface","dock");
+});
+
+test("follow stays disabled in seated mode",async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem("void.hollow.v1",JSON.stringify({scope:"fixed",tone:"mood"})));
+  const hollow=await open(page);
+  const before=await hollow.boundingBox();
+  await visit(page,"Settings");
+  await expect(hollow).toHaveAttribute("data-route","fixed");
+  expect(await hollow.boundingBox()).toEqual(before);
+});

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ModuleId } from "../../store/appStore";
 import { useMindStore } from "../mind/store";
 import { useHollow, type Tone } from "./preferences";
@@ -37,7 +37,7 @@ export function HollowCompanion({page,covered}: {page: ModuleId; covered: boolea
   const side = page==="stacker" || page==="typing" || page==="orbit";
   const route: Route = reduced || scope==="fixed" ? "fixed" : compact ? (composer ? "fixed" : "side") :
     composer ? "mind" : side ? "side" : "main";
-  return <Companion {...{page,route,composer,tone,covered,reduced,activity}} />;
+  return <Companion followEnabled={scope==="all" && !reduced} {...{page,route,composer,tone,covered,reduced,activity}} />;
 }
 
 // Use the actual edges of the shell. No collision or layout reads during ordinary animation.
@@ -69,19 +69,20 @@ function locate(root: Element, route: Route, composer: boolean, page:ModuleId): 
   return fallback;
 }
 
-function Companion({page,route,composer,tone,covered,reduced,activity}: {
-  page:ModuleId; route:Route; composer:boolean; tone:Tone; covered:boolean; reduced:boolean; activity:Activity;
+function Companion({followEnabled,page,route,composer,tone,covered,reduced,activity}: {
+  followEnabled:boolean; page:ModuleId; route:Route; composer:boolean; tone:Tone; covered:boolean; reduced:boolean; activity:Activity;
 }) {
   const ref=useRef<HTMLCanvasElement>(null);
-  const lastDraw=useRef<(Position & {page:ModuleId}) | null>(null);
+  const lastDraw=useRef<(Position & {page:ModuleId; travelling:boolean}) | null>(null);
   const event=useRef(activity);
   useEffect(()=>{ event.current=activity; },[activity]);
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const canvas=ref.current!;
     const ctx=canvas.getContext("2d");
     if (!ctx || covered) return;
     const previousDraw=lastDraw.current;
-    let departure=previousDraw && previousDraw.page!==page && route!=="fixed" ? previousDraw : null;
+    let departure=followEnabled && previousDraw && (previousDraw.page!==page || previousDraw.travelling) ? previousDraw : null;
+    let started=0;
     let journey:ReturnType<typeof follow>|undefined;
     const pointer = route === "fixed" ? undefined : Hollow.pointer();
     const root=canvas.closest(".void-app")!;
@@ -137,7 +138,9 @@ function Companion({page,route,composer,tone,covered,reduced,activity}: {
       const dt=last ? Math.min(.1,(now-last)/1000) : 0;
       last=now;
       if(dirty) measure();
-      canvas.hidden=hidden || (!bounds && !departure);
+      // Keep the last painted frame during a lazy module load.
+      canvas.hidden=hidden || (!bounds && !lastDraw.current);
+      if(departure && !hidden) canvas.style.opacity="1";
       if(hidden || !bounds) return;
       clock+=dt;
       quiet+=dt;
@@ -152,7 +155,14 @@ function Companion({page,route,composer,tone,covered,reduced,activity}: {
       const busy=signal==="think" || signal==="reply";
       if(busy) quiet=0;
       const {left,top,width,height,dock,size}=bounds;
-      if(departure && !journey) journey=follow(departure,{x:left+dock,y:top+height,size});
+      if(departure){
+        const target={x:left+dock,y:top+height,size};
+        if(!journey || target.x!==journey.to.x || target.y!==journey.to.y || size!==journey.to.size){
+          journey=follow(lastDraw.current ?? departure,target);
+          started=clock;
+        }
+        quiet=0;
+      }
       let opacity=1, surface="dock";
       let x=dock,y=height,angle=0,mirror=1;
       let motion: ReturnType<typeof Hollow.motion>;
@@ -203,10 +213,10 @@ function Companion({page,route,composer,tone,covered,reduced,activity}: {
         if(reaction && signal==="error") motion.angle=.22;
       }
       let location:Position={x:left+x,y:top+y,angle,mirror,size};
-      if(journey && clock<journey.duration){
-        location=journey.at(clock);
+      if(journey && clock-started<journey.duration){
+        location=journey.at(clock-started);
         surface="following";
-        const u=clock/journey.duration;
+        const u=(clock-started)/journey.duration;
         const air=location.air ?? 0;
         const landing=Math.sin(Math.PI*Math.max(0,(u-.77)/.23));
         motion.walk={
@@ -223,10 +233,14 @@ function Companion({page,route,composer,tone,covered,reduced,activity}: {
         pointer?.glance(motion,location.x,location.y,angle,mirror,size,dt);
       }
       if(surface==="following"){
-        location.x=Math.max(2,Math.min(window.innerWidth-2,location.x));
-        location.y=Math.max(2,Math.min(window.innerHeight-4,location.y));
+        // Bound the head, not the feet, while gravity unwinds off a wall.
+        const radius=location.size*.41;
+        const dx=Math.sin(location.angle)*location.size*.54;
+        const dy=-Math.cos(location.angle)*location.size*.54;
+        location.x=Math.max(radius-dx,Math.min(window.innerWidth-radius-dx,location.x));
+        location.y=Math.max(radius-dy,Math.min(window.innerHeight-radius-dy,location.y));
       }
-      lastDraw.current={...location,page};
+      lastDraw.current={...location,page,travelling:surface==="following"};
       const anchor=Hollow.draw(ctx!,location.size,motion,tone);
       canvas.dataset.surface=surface;
       canvas.style.opacity=String(opacity*(fading ? 1-(clock-recall)/.13 : Math.min(1,(clock-returned)/.16)));
@@ -269,6 +283,6 @@ function Companion({page,route,composer,tone,covered,reduced,activity}: {
       window.removeEventListener("blur",sync);
       window.removeEventListener("resize",invalidate);
     };
-  },[page,route,composer,tone,covered,reduced]);
+  },[followEnabled,page,route,composer,tone,covered,reduced]);
   return <canvas ref={ref} hidden={covered} className="void-hollow" data-route={route} data-tone={tone} aria-hidden="true"/>;
 }
