@@ -4,6 +4,77 @@ VOID is a local-first desktop app built with Tauri, React, and TypeScript. It
 combines focused tools with the shared VOID Mind visual foundation: black
 surfaces, glacial-white light, Urbanist headings and Barlow controls/body text.
 
+<!-- downloads:start -->
+## Download and install
+
+**[VOID v0.8.0-alpha](https://github.com/SCamposs/void/releases/tag/v0.8.0-alpha)** · x86-64 (Intel or AMD) · [All releases](https://github.com/SCamposs/void/releases)
+
+| System | Download | SHA-256 |
+| --- | --- | --- |
+| Windows | [Setup (.exe)](https://github.com/SCamposs/void/releases/download/v0.8.0-alpha/VOID-Windows-x64-setup.exe) | [Checksum](https://github.com/SCamposs/void/releases/download/v0.8.0-alpha/VOID-Windows-x64-setup.exe.sha256) |
+| Ubuntu, Debian, Linux Mint | [Linux installer (.deb)](https://github.com/SCamposs/void/releases/download/v0.8.0-alpha/VOID-Linux-x64.deb) | [Checksum](https://github.com/SCamposs/void/releases/download/v0.8.0-alpha/VOID-Linux-x64.deb.sha256) |
+| Other Linux distributions | [Portable AppImage](https://github.com/SCamposs/void/releases/download/v0.8.0-alpha/VOID-Linux-x64.AppImage) | [Checksum](https://github.com/SCamposs/void/releases/download/v0.8.0-alpha/VOID-Linux-x64.AppImage.sha256) |
+
+**Windows** — Verify the checksum and run the installer. Windows may show a SmartScreen warning because the installer is unsigned.
+
+**Linux** — Copy one block below into a terminal. It downloads the package with `curl` and checks its SHA-256 before installation. No separate download is needed.
+
+<details>
+<summary>Already downloaded the Linux package?</summary>
+
+Save the matching checksum from the table in the same folder. Open a terminal there and run the command for your package.
+
+**Debian package**
+
+```bash
+sha256sum --check VOID-Linux-x64.deb.sha256 && sudo apt install ./VOID-Linux-x64.deb
+```
+
+**AppImage**
+
+```bash
+sha256sum --check VOID-Linux-x64.AppImage.sha256 && chmod u+x VOID-Linux-x64.AppImage && ./VOID-Linux-x64.AppImage
+```
+
+</details>
+
+### Ubuntu, Debian and Linux Mint
+
+Only the final installation step requires administrator access.
+
+```sh
+(
+  set -e
+  file=$(mktemp /tmp/VOID.XXXXXXXX.deb)
+  trap 'unlink "$file"' EXIT
+  curl -fL 'https://github.com/SCamposs/void/releases/download/v0.8.0-alpha/VOID-Linux-x64.deb' -o "$file"
+  echo "69f5e071e6b266e9ed897c527d6b2eace1ef405345723c2331803c9ec9340f3c  $file" | sha256sum --check -
+  sudo apt install "$file"
+)
+```
+
+### Portable AppImage
+
+This saves or replaces `~/Applications/VOID-Linux-x64.AppImage` for your user. No sudo required.
+
+```sh
+(
+  set -e
+  mkdir -p "$HOME/Applications"
+  cd "$HOME/Applications"
+  file=$(mktemp ./VOID-Linux-x64.AppImage.XXXXXXXX)
+  trap 'unlink "$file"' EXIT
+  curl -fL 'https://github.com/SCamposs/void/releases/download/v0.8.0-alpha/VOID-Linux-x64.AppImage' -o "$file"
+  echo "2bc84ef2cb14be1a1a8d700dd4125e73af800b2a5ea1a84168b42d4efe9188bb  $file" | sha256sum --check -
+  chmod u+x "$file"
+  mv -T "$file" VOID-Linux-x64.AppImage
+  trap - EXIT
+)
+```
+
+Launch it with `~/Applications/VOID-Linux-x64.AppImage`. Desktop menu integration depends on your distribution.
+<!-- downloads:end -->
+
 The shared shell, Base UI components, custom titlebar and installer branding are
 documented in [DESIGN.md](DESIGN.md). The former App appearance customization is
 removed; legacy appearance preferences no longer restyle the application.
@@ -31,39 +102,6 @@ VOID is evolving toward a **local-first desktop workspace**: a cohesive home for
 
 These are **roadmap intentions, not current feature claims or release commitments**. Provider security boundaries, credential storage, user consent, permissions, sandboxing, and plugin/skill trust will need dedicated design before any extensibility or cloud-provider integration ships. See [the current local Mind setup](desktop/docs/VOID_MIND.md) for what is implemented today.
 
-## Download and install
-
-- [Download VOID for Windows](https://github.com/SCamposs/void/releases) (`.exe`)
-- [Download VOID for Linux](https://github.com/SCamposs/void/releases) (`.deb` or `.AppImage`)
-
-> **Alpha software:** Windows builds are currently unsigned. Windows may show
-> a SmartScreen warning. Verify the adjacent SHA256 checksum before installing,
-> and only download VOID from the `SCamposs/void` release page.
-
-### Linux
-
-Download the package and its adjacent `.sha256` file from the
-[GitHub Releases page](https://github.com/SCamposs/void/releases).
-
-On Debian, Ubuntu, and derivatives, verify and install the `.deb` package:
-
-```sh
-sha256sum --check VOID-Linux-x64.deb.sha256
-sudo apt install ./VOID-Linux-x64.deb
-```
-
-On other x86_64 distributions, use the portable AppImage:
-
-```sh
-sha256sum --check VOID-Linux-x64.AppImage.sha256
-chmod +x VOID-Linux-x64.AppImage
-./VOID-Linux-x64.AppImage
-```
-
-The AppImage runs directly and does not need a system-wide installation. Its
-desktop integration depends on the distribution or the AppImage integration
-tool already used by the system.
-
 ## Desktop app
 
 Workspace: `desktop/`
@@ -86,7 +124,7 @@ Tauri (Windows MSVC/SDK build tools or Linux WebKitGTK development libraries).
 Pushing a version tag such as `v0.1.4-alpha` validates the desktop app, builds
 the Windows NSIS installer and Linux DEB/AppImage packages, creates a GitHub
 Release, uploads every package plus its SHA256 checksum and updater signature,
-then refreshes the static updater feed. See [RELEASES.md](RELEASES.md) for the release procedure and
+then proposes a PR to refresh the updater feed and download links. See [RELEASES.md](RELEASES.md) for the release procedure and
 troubleshooting.
 
 ## Legacy Python/Textual reference

@@ -160,7 +160,39 @@ test("prepare accepts an existing main ancestor and rejects a tag outside truste
 });
 
 
-test("publisher preserves existing assets and proposes only a reviewed feed change", () => {
+test("Linux terminal blocks reject modified bytes before sudo or AppImage replacement", t => {
+  const shell = process.platform === "win32" ? path.join(process.env.ProgramFiles, "Git/bin/bash.exe") : "/bin/sh";
+  if (!fs.existsSync(shell)) return t.skip("No shell installed");
+  const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+  const section = readme.split("<!-- downloads:start -->")[1].split("<!-- downloads:end -->")[0];
+  const blocks = [...section.matchAll(/```sh\r?\n([\s\S]*?)```/g)];
+  assert.equal(blocks.length, 2);
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "download-test-"));
+  try {
+    fs.mkdirSync(path.join(home, "Applications"));
+    const image = path.join(home, "Applications", L.packageNames()[2]);
+    fs.writeFileSync(image, "previous");
+    for (const [, block] of blocks) {
+      const script = [
+        'HOME="$PWD"',
+        'curl() { printf changed > "$4"; }',
+        'sudo() { echo unexpected > called; }',
+        block.replaceAll("\r", ""),
+      ].join("\n");
+      const run = spawnSync(shell, ["-c", script], { cwd: home, encoding: "utf8", env: { ...process.env, LC_ALL: "C" } });
+      assert.equal(run.status, 1, run.stderr);
+      assert.match(run.stdout, /FAILED/);
+      assert.equal(fs.existsSync(path.join(home, "called")), false);
+      assert.equal(fs.readFileSync(image, "utf8"), "previous");
+      assert.deepEqual(fs.readdirSync(path.dirname(image)), [L.packageNames()[2]]);
+    }
+  } finally {
+    assert.ok(path.resolve(home).startsWith(path.resolve(os.tmpdir()) + path.sep));
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("publisher preserves existing assets and proposes a reviewed feed and download update", () => {
   const { publish } = require("./publish-release.cjs");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "release-publisher-"));
   const oldRepository = process.env.GITHUB_REPOSITORY;
@@ -174,8 +206,23 @@ test("publisher preserves existing assets and proposes only a reviewed feed chan
     const assets = fs.readdirSync(dir).map(name => ({ name, digest: "sha256:" + L.sha256(fs.readFileSync(path.join(dir, name))) }));
     const repo = "repos/" + L.policy.repository;
     process.env.GITHUB_REPOSITORY = L.policy.repository;
-    const simulate = ({ wrongDigest = false, unrelated = false, exact = false } = {}) => {
+    const readme = "intro\n<!-- downloads:start -->\nold\n<!-- downloads:end -->\nfooter";
+    const { updateDownloads } = require("./downloads.cjs");
+    const digests = Object.fromEntries(L.packageNames().map(name => [name, L.sha256("fixture")]));
+    const updated = updateDownloads(readme, meta.tag, digests);
+    assert.equal(updateDownloads(updated, meta.tag, digests), updated);
+    assert.ok(updated.startsWith("intro\n") && updated.endsWith("\nfooter"));
+    for (const name of L.packageNames()) {
+      assert.ok(updated.includes("https://github.com/" + L.policy.repository + "/releases/download/" + meta.tag + "/" + name + ")"));
+    }
+    assert.ok(updated.includes(L.sha256("fixture")));
+    assert.throws(() => updateDownloads(readme, meta.tag, {}), /digest/);
+    for (const invalid of ["", readme + readme, "<!-- downloads:end --><!-- downloads:start -->"]) {
+      assert.throws(() => updateDownloads(invalid, meta.tag, digests), /section/);
+    }
+    const simulate = ({ wrongDigest = false, unrelated = false, exact = false, edited = false, retry = false } = {}) => {
       const calls = [];
+      let branchDocs = edited ? readme + "unexpected" : retry ? updated : readme;
       const stub = { ...L, verifySigned: () => {}, run: (command, args, options) => {
         assert.equal(command, "gh"); calls.push(args);
         if (args[0] === "pr") return args[1] === "list" ? "[]" : "https://example.invalid/feed-pr";
@@ -191,8 +238,23 @@ test("publisher preserves existing assets and proposes only a reviewed feed chan
         else if (endpoint === repo + "/git/refs") {
           assert.equal(args[3], "POST"); response = {};
           assert.deepEqual(JSON.parse(options.input), { ref: "refs/heads/release-feed/" + meta.tag, sha: "main-id" });
-        } else if (endpoint.includes("/compare/")) response = { files: unrelated ? [{ filename: "unrelated.js" }] : calls.some(a => a[1] === repo + "/contents/updater/latest.json") ? [{ filename: "updater/latest.json" }] : [] };
-        else if (endpoint === repo + "/contents/updater/latest.json") {
+        } else if (endpoint.includes("/compare/")) {
+          const files = unrelated ? [{ filename: "unrelated.js" }] : [];
+          if (calls.some(a => a[1] === repo + "/contents/updater/latest.json")) files.push({ filename: "updater/latest.json", status: "modified" });
+          if (branchDocs !== readme) files.push({ filename: "README.md", status: "modified" });
+          response = { files };
+        } else if (endpoint.startsWith(repo + "/contents/README.md?ref=")) {
+          const docs = endpoint.endsWith("main-id") ? readme : branchDocs;
+          response = { sha: "docs", content: Buffer.from(docs).toString("base64") };
+        } else if (endpoint === repo + "/contents/README.md") {
+          assert.equal(args[3], "PUT");
+          const body = JSON.parse(options.input);
+          assert.equal(body.branch, "release-feed/" + meta.tag);
+          assert.equal(body.sha, "docs");
+          branchDocs = Buffer.from(body.content, "base64").toString();
+          assert.equal(branchDocs, updated);
+          response = {};
+        } else if (endpoint === repo + "/contents/updater/latest.json") {
           assert.equal(args[3], "PUT");
           const body = JSON.parse(options.input);
           assert.equal(body.branch, "release-feed/" + meta.tag);
@@ -205,6 +267,9 @@ test("publisher preserves existing assets and proposes only a reviewed feed chan
       return calls;
     };
     const calls = simulate();
+    assert.ok(calls.some(a => a[1] === repo + "/contents/README.md"));
+    assert.ok(!simulate({ retry: true }).some(a => a[1] === repo + "/contents/README.md"));
+    assert.throws(() => simulate({ edited: true }), /Unexpected README edits/);
     assert.ok(calls.some(a => a[0] === "pr" && a[1] === "create"));
     assert.ok(!simulate({ exact: true }).some(a => a[0] === "pr"));
     assert.throws(() => simulate({ wrongDigest: true }), /refusing replacement/);

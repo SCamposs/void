@@ -26,7 +26,7 @@ the three packages using an independently locked tool. Approve that environment
 only after reviewing the source, workflow and unsigned build results.
 
 A separate job without the signing key publishes verified assets and opens a PR
-changing only `updater/latest.json`. Review and merge that PR after `Security checks`
+updating `updater/latest.json` and the download section of `README.md`. Review and merge that PR after `Security checks`
 passes (approve the bot-created workflow run if GitHub requests it). Merging the
 feed PR completes update delivery; publishing the release alone does not. The
 installed `main` feed URL and four platform routes remain unchanged. Existing
@@ -151,3 +151,12 @@ must not be committed.
 - **Rust or native build errors occur locally:** install the stable Rust
   toolchain plus the platform dependencies listed in the Tauri prerequisites.
   The hosted runners install or provide the required system toolchains.
+
+## Download links
+
+The release PR refreshes the marked section of `README.md` from
+`.github/scripts/downloads.md`. Edit the template for permanent copy changes.
+Links use the public release tag, including prereleases. Linux commands pin the
+SHA-256 of each verified package. Review these changes together with the feed
+before merging. The publisher rejects missing or duplicate section markers
+and unrelated changes on the release branch.

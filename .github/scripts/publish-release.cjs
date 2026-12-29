@@ -2,6 +2,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
+const { updateDownloads } = require("./downloads.cjs");
 const defaults = require("./release-lib.cjs");
 function publish(metadata, directory, L = defaults) {
 let stage;
@@ -57,18 +58,39 @@ try {
   const refs = api(repo + "/git/matching-refs/heads/" + branch);
   if (!refs.some(r => r.ref === "refs/heads/" + branch)) api(repo + "/git/refs", "POST", { ref: "refs/heads/" + branch, sha: main.object.sha });
   const before = api(repo + "/compare/main..." + encodeURIComponent(branch));
-  L.ensure(before.files.every(f => f.filename === "updater/latest.json"), "Feed branch contains unrelated changes");
-  const previous = api(repo + "/contents/updater/latest.json?ref=" + encodeURIComponent(branch));
-  api(repo + "/contents/updater/latest.json", "PUT", { branch, sha: previous.sha,
-    message: "chore(release): update feed to " + metadata.tag,
-    content: fs.readFileSync(path.join(directory, "latest.json")).toString("base64") });
+  const feedPath = "updater/latest.json";
+  const docsPath = "README.md";
+  const allowed = file => [feedPath, docsPath].includes(file.filename) && file.status === "modified";
+  L.ensure(before.files.every(allowed), "Feed branch contains unrelated changes");
+
+  // Generate from main, never from content supplied by the PR branch.
+  const contents = (file, ref) => api(repo + "/contents/" + file + "?ref=" + encodeURIComponent(ref));
+  const decode = blob => Buffer.from(blob.content, "base64").toString("utf8");
+  const readme = decode(contents(docsPath, main.object.sha));
+  const digests = Object.fromEntries(L.packageNames().map(name =>
+    [name, L.sha256(fs.readFileSync(path.join(directory, name)))]));
+  const updated = updateDownloads(readme, metadata.tag, digests);
+  const previous = contents(docsPath, branch);
+  L.ensure([readme, updated].includes(decode(previous)), "Unexpected README edits on feed branch");
+
+  function put(file, blob, content) {
+    if (decode(blob) === content) return;
+    api(repo + "/contents/" + file, "PUT", { branch, sha: blob.sha,
+      message: "chore(release): update " + file + " for " + metadata.tag,
+      content: Buffer.from(content).toString("base64") });
+  }
+  put(feedPath, contents(feedPath, branch), fs.readFileSync(path.join(directory, "latest.json"), "utf8"));
+  put(docsPath, previous, updated);
   const compare = api(repo + "/compare/main..." + encodeURIComponent(branch));
-  L.ensure(compare.files.length === 1 && compare.files[0].filename === "updater/latest.json", "Unexpected feed PR changes");
+  const expected = readme === updated ? [feedPath] : [feedPath, docsPath];
+  L.ensure(compare.files.length === expected.length && compare.files.every(allowed) &&
+    expected.every(name => compare.files.some(file => file.filename === name)), "Unexpected feed PR changes");
+  L.ensure(decode(contents(docsPath, branch)) === updated, "Published download section mismatch");
   const pulls = JSON.parse(L.run("gh", ["pr", "list", ...flags, "--base", "main", "--head", branch, "--state", "open", "--json", "number,url"]));
   const prBody = path.join(stage, "feed-pr.md");
-  fs.writeFileSync(prBody, "Updates only the installed updater feed to " + metadata.tag +
+  fs.writeFileSync(prBody, "Updates the installed updater feed and README downloads for " + metadata.tag +
     ". Packages are published, signatures and asset digests verified. Source commit: " + metadata.sourceSha +
-    ".\n\nReview the four package URLs/signatures, approve the workflow runs if GitHub requests it, and merge after Security checks passes. Merging completes update delivery; publication alone does not update installed apps.\n");
+    ".\n\nReview the README links, SHA-256 checksums and four updater routes, approve the workflow runs if GitHub requests it, and merge after Security checks passes. Merging completes update delivery; publication alone does not update installed apps.\n");
   if (!pulls.length) console.log(L.run("gh", ["pr", "create", ...flags, "--base", "main", "--head", branch,
     "--title", "chore(release): deliver " + metadata.tag + " updates", "--body-file", prBody]));
   else console.log("Feed review PR: " + pulls[0].url);
