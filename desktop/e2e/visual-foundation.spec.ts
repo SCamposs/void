@@ -221,3 +221,25 @@ test("Normal intro has white terminal styles, self-dismisses and supports Escape
   await page.keyboard.press("Escape");
   await expect(page.locator(".void-intro")).toHaveCount(0);
 });
+
+test("module search clears after shortcuts and supports arrows and direct Enter", async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 560 });
+  const search = page.getByRole("textbox", { name: "Search modules" });
+  await page.keyboard.press("Control+k");
+  await search.fill("missing");
+  await expect(page.getByText("No modules found.")).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await expect(search).toBeHidden();
+  await page.keyboard.press("Control+k");
+  await expect(search).toHaveValue("");
+  await search.press("ArrowUp");
+  await expect(page.locator(".palette-results button").last()).toBeFocused();
+  await expect(search).toBeInViewport();
+  await page.keyboard.press("ArrowDown");
+  await expect(search).toBeFocused();
+  await search.fill("  SETTINGS ");
+  await search.press("Enter");
+  await expect(page.locator(".module-settings")).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await expect(search).toHaveValue("");
+});

@@ -28,6 +28,7 @@ export function LibraryModule() {
   const [more, setMore] = useState(false);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [readerLoading, setReaderLoading] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -94,12 +95,20 @@ export function LibraryModule() {
   }, [native, query, root, kind, offset, revision, tab]);
   useEffect(() => {
     let live = true;
-    if (selected === null || !native) { setDocument(null); setPassages([]); return; }
-    setLoading(true);
+    if (selected === null || !native) {
+      setDocument(null);
+      setPassages([]);
+      setReaderLoading(false);
+      return;
+    }
+    setReaderLoading(true);
+    setDocument(null);
+    setPassages([]);
+    setSourceWarning(null);
     libraryApi.reader(selected, readerOffset)
       .then(({ document, passages, sourceWarning }) => { if (live) { setDocument(document); setPassages(passages); setSourceWarning(sourceWarning ?? null); } })
       .catch((e) => { if (live) setError(message(e)); })
-      .finally(() => { if (live) setLoading(false); });
+      .finally(() => { if (live) setReaderLoading(false); });
     return () => { live = false; };
   }, [selected, native, readerOffset, revision]);
   useEffect(() => {
@@ -153,7 +162,7 @@ export function LibraryModule() {
         <div className="library-search"><Search size={16} aria-hidden="true" /><Input aria-label="Search Library" type="search" maxLength={500} value={query} onChange={(e) => { setQuery(e.target.value); setOffset(0); }} placeholder={tab === "notes" ? "Find a note…" : "Search inside your documents…"} /></div>
         {tab === "documents" && <Select label="Document format" value={kind} onValueChange={(value) => { setKind(value); setOffset(0); }}><option value="">All formats</option><option value="md">Markdown</option><option value="txt">Text</option><option value="pdf">PDF</option></Select>}
         <ScrollSurface className="library-result-scroll" label="Library results">
-          {loading && <p className="library-hint" role="status">Loading documents…</p>}
+          {loading && <p className="library-hint" role="status">{tab === "notes" ? "Loading notes…" : query.trim() ? "Searching passages…" : "Loading documents…"}</p>}
           {tab === "notes" && Object.keys(drafts).length > 0 && <div className="library-drafts"><h2>Unfinished notes</h2>{Object.values(drafts).map((draft) => <Button className="library-result" key={noteDraftKey(draft.id)} onClick={() => openNote(draft)}><strong>{draft.title || "Untitled draft"}</strong><small>Draft saved on this device</small></Button>)}</div>}
           {tab === "notes" ? notes.map((value) => <Button className="library-result" key={value.id} onClick={(event) => { readerReturn.current = event.currentTarget; openNote(value); }}><strong>{value.title}</strong><small>{value.sources.length} linked sources</small><p>{value.content.slice(0,160)}</p></Button>) : results.map((result) => {
             const hit = "document" in result ? result as LibraryHit : null;
@@ -165,7 +174,7 @@ export function LibraryModule() {
         </ScrollSurface>
         {(offset > 0 || more) && <div className="library-pagination"><Button disabled={offset === 0} onClick={() => setOffset((v) => Math.max(0,v - (tab === "notes" || query.trim() ? 40 : 100)))}>Previous</Button><span>Page {Math.floor(offset / (tab === "notes" || query.trim() ? 40 : 100)) + 1}</span><Button disabled={!more} onClick={() => setOffset((v) => v + (tab === "notes" || query.trim() ? 40 : 100))}>Next</Button></div>}
       </section>
-      {(selected !== null || note !== null) && <section className="library-reader" aria-label="Library reader"><div className="library-reader-heading"><div><h2 ref={readerHeading} tabIndex={-1}>{note ? note.id ? "Edit note" : "New note" : document?.title ?? "Opening document…"}</h2>{document && !note && <small>Indexed {new Date(document.indexedAt).toLocaleString()} · snapshot {document.fingerprint.slice(0,8)}</small>}</div><Button aria-label="Close reader" onClick={closeReader}><X size={17} /></Button></div>
+      {(selected !== null || note !== null) && <section className="library-reader" aria-label="Library reader" aria-busy={readerLoading}><div className="library-reader-heading"><div><h2 ref={readerHeading} tabIndex={-1}>{note ? note.id ? "Edit note" : "New note" : document?.title ?? (readerLoading ? "Opening document…" : "Document unavailable")}</h2>{document && !note && <small>Indexed {new Date(document.indexedAt).toLocaleString()} · snapshot {document.fingerprint.slice(0,8)}</small>}</div><Button aria-label="Close reader" onClick={closeReader}><X size={17} /></Button></div>
         {note ? <div className="library-note-editor"><Input aria-label="Note title" placeholder="Note title" maxLength={120} value={noteTitle} onChange={(e) => updateNoteDraft(e.target.value,noteText)} /><Textarea aria-label="Note content" placeholder="Write what matters…" maxLength={100000} value={noteText} onChange={(e) => updateNoteDraft(noteTitle,e.target.value)} /><div className="library-note-sources">{note.sources.map((source,index) => <Disclosure key={`${source.passageId}-${index}`}><DisclosureTitle>{source.title} · {passageLocation(source)}</DisclosureTitle><DisclosureBody><p>{source.text}</p><small>Saved snapshot {source.fingerprint.slice(0,8)}</small></DisclosureBody></Disclosure>)}</div><div className="library-actions"><Button disabled={pending} onClick={() => void action(async () => { if (await confirm("Discard this unfinished draft? The last saved note will be kept.")) { removeNoteDraft(note.id); setDrafts(readNoteDrafts()); setNote(null); } })}>Discard draft</Button><Button className="is-primary" disabled={pending || !noteTitle.trim()} onClick={() => void action(async () => { const saved = await libraryApi.saveNote(noteTitle,noteText,note.sources,note.id || null); removeNoteDraft(note.id); setDrafts(readNoteDrafts()); setNote(saved); await reload(); })}>Save note</Button>{note.id > 0 && <Button aria-label="Delete note" disabled={pending} onClick={() => void action(async () => { if (await confirm(`Delete “${note.title}”?`)) { await libraryApi.deleteNote(note.id); removeNoteDraft(note.id); setDrafts(readNoteDrafts()); setNote(null); await reload(); } })}><Trash2 size={16} /></Button>}</div></div> : <ScrollSurface className="library-reader-scroll" label="Document passages"><div ref={reader}>{sourceWarning && <p className="library-notice" role="status">{sourceWarning} Showing the saved indexed snapshot.</p>}{document?.status !== "ready" && <p className="library-notice">{document?.detail}</p>}{passages.map((passage) => <article className="library-passage" data-passage={passage.id} data-selected={passage.id === targetPassage} key={passage.id}><header><small>{passageLocation(passage)}</small><Button disabled={pending || indexing || !!sourceWarning} onClick={() => void action(async () => {
           const sources = await libraryApi.snapshots([passage.id]); await libraryApi.validateSources(sources);
           sources.forEach((source) => useMindStore.getState().attachSource(source)); setNotice("Passage added to the current Mind draft. Choose more passages or open Mind Mini.");

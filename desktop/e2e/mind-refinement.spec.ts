@@ -101,14 +101,25 @@ test("Mini defers history, keeps drafts and recovers from an offline server", as
   expect(box!.height).toBeLessThan(560);
   await page.screenshot({ path: testInfo.outputPath("mind-settings-compact.png") });
   await page.keyboard.press("Escape");
+  // Hold the health probe until navigation unmounts Mini, regardless of machine speed.
+  let releaseHealth!: () => void;
+  const gate = new Promise<void>((resolve) => { releaseHealth = resolve; });
   await page.route("http://127.0.0.1:8080/health", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await gate;
     await route.fulfill({ json: { status: "ok" } });
   });
-  await composer.fill("A message interrupted by navigation");
-  await composer.press("Enter");
-  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Home", exact: true }).click();
+  try {
+    await composer.fill("A message interrupted by navigation");
+    await Promise.all([
+      page.waitForRequest("http://127.0.0.1:8080/health"),
+      composer.press("Enter"),
+    ]);
+    await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Home", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "A little space to focus." })).toBeVisible();
+  } finally {
+    releaseHealth();
+  }
   await page.getByRole("button", { name: "Mind", exact: true }).click();
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
   await expect(page.getByRole("status")).toContainText("Response stopped");

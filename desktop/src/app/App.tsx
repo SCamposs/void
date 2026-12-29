@@ -1,14 +1,13 @@
 import { HollowCompanion } from "./modules/hollow/HollowCompanion";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Dialog } from "@base-ui/react/dialog";
-import { ArrowRight, AudioLines, BookOpen, Home as HomeIcon, Keyboard, Layers3, PanelLeft, Search, Settings, X } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { ModulePalette } from "./shell/ModulePalette";
+import { destinations } from "./shell/destinations";
+import { ArrowRight, PanelLeft, Search } from "lucide-react";
 import { useAppStore, type ModuleId } from "./store/appStore";
-import { TypingModule } from "./modules/typing/TypingModule";
-import { StackerModule } from "./modules/stacker/StackerModule";
 import { BootIntro } from "./components/intro/BootIntro";
 import { UpdateDialog, UpdateDot } from "./modules/updater/UpdatePanel";
 import { scheduleUpdateChecks, useUpdateStore } from "./modules/updater/updateStore";
-import { Button, Input, ScrollSurface, Tooltip, TooltipProvider } from "./components/ui/Controls";
+import { Button, ScrollSurface, Tooltip, TooltipProvider } from "./components/ui/Controls";
 import { VoidMark } from "./components/ui/VoidMark";
 import { WindowControls } from "./components/shell/WindowControls";
 import { SettingsModule } from "./components/shell/SettingsModule";
@@ -16,15 +15,8 @@ import { SettingsModule } from "./components/shell/SettingsModule";
 const LibraryModule = lazy(() => import("./modules/library/LibraryModule").then((module) => ({ default: module.LibraryModule })));
 const MindModule = lazy(() => import("./modules/mind/MindModule").then((module) => ({ default: module.MindModule })));
 const OrbitModule = lazy(() => import("./modules/orbit/OrbitModule").then((module) => ({ default: module.OrbitModule })));
-const destinations = [
-  { id: "home", label: "Home", icon: HomeIcon, detail: "Your space to begin." },
-  { id: "mind", label: "Mind", icon: VoidMark, detail: "Think and write with a local model." },
-  { id: "library", label: "Library", icon: BookOpen, detail: "Find and use your local documents." },
-  { id: "typing", label: "Typing", icon: Keyboard, detail: "Find your rhythm, one word at a time." },
-  { id: "orbit", label: "Orbit", icon: AudioLines, detail: "A visual instrument that responds to sound." },
-  { id: "stacker", label: "Stacker", icon: Layers3, detail: "Make room for the next piece." },
-  { id: "settings", label: "Settings", icon: Settings, detail: "Updates and your local data." },
-] as const;
+const TypingModule = lazy(() => import("./modules/typing/TypingModule").then((module) => ({ default: module.TypingModule })));
+const StackerModule = lazy(() => import("./modules/stacker/StackerModule").then((module) => ({ default: module.StackerModule })));
 
 function Home({ jump }: { jump(module: ModuleId): void }) {
   return <ScrollSurface label="Home"><div className="void-home">
@@ -43,8 +35,6 @@ export function App() {
   const automaticChecks = useUpdateStore((state) => state.automaticChecks);
   const [showIntro, setShowIntro] = useState(true);
   const [showPalette, setShowPalette] = useState(false);
-  const [query, setQuery] = useState("");
-  const searchRef = useRef<HTMLInputElement>(null);
   const jump = useCallback((next: ModuleId) => { setModule(next); setShowPalette(false); }, [setModule]);
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -55,6 +45,7 @@ export function App() {
   useEffect(() => {
     const open = () => setShowPalette(true);
     const key = (event: KeyboardEvent) => {
+      if (event.repeat || event.isComposing || event.defaultPrevented) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setShowPalette((value) => !value); }
       if ((event.ctrlKey || event.metaKey) && event.key === ",") { event.preventDefault(); jump("settings"); }
     };
@@ -85,12 +76,7 @@ export function App() {
       </aside>
       <main className={`void-main module-${module}`}><Suspense fallback={<div className="module-loading" role="status">Opening {destinations.find((item) => item.id === module)?.label}…</div>}>{content}</Suspense></main>
     </div>
-    <Dialog.Root open={showPalette} onOpenChange={(open) => { setShowPalette(open); if (!open) setQuery(""); }}><Dialog.Portal><Dialog.Backdrop className="void-dialog-backdrop" /><Dialog.Popup className="void-command-palette" initialFocus={searchRef}>
-      <div className="palette-heading"><Dialog.Title>Go somewhere</Dialog.Title><Dialog.Close render={<Button aria-label="Close navigation"><X size={17} /></Button>} /></div>
-      <Dialog.Description className="sr-only">Find and open a VOID module.</Dialog.Description>
-      <Input ref={searchRef} aria-label="Search modules" placeholder="Find a module…" value={query} onChange={(event) => setQuery(event.target.value)} />
-      <div className="palette-results">{destinations.filter((item) => `${item.label} ${item.detail}`.toLowerCase().includes(query.toLowerCase())).map(({ id, label, icon: Icon, detail }) => <Button key={id} onClick={() => jump(id)}><Icon size={18} aria-hidden="true" /><span><strong>{label}</strong><small>{detail}</small></span><ArrowRight size={15} aria-hidden="true" /></Button>)}{!destinations.some((item) => `${item.label} ${item.detail}`.toLowerCase().includes(query.toLowerCase())) && <p role="status">No modules found.</p>}</div>
-    </Dialog.Popup></Dialog.Portal></Dialog.Root>
+    <ModulePalette open={showPalette} onOpenChange={setShowPalette} jump={jump} />
     <HollowCompanion page={module} covered={showIntro || showPalette} />
     <BootIntro visible={showIntro} onSkip={() => setShowIntro(false)} />
     <UpdateDialog enabled={!showIntro} />

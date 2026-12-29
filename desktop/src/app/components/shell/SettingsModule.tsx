@@ -10,7 +10,13 @@ export function SettingsModule() {
   const [dataStatus, setDataStatus] = useState("");
 
   const downloadBackup = () => {
-    const blob = new Blob([exportAppData()], { type: "application/json" });
+    let backup: string;
+    try { backup = exportAppData(); }
+    catch {
+      setDataStatus("Could not read local data. Check storage access and try again.");
+      return;
+    }
+    const blob = new Blob([backup], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -48,9 +54,13 @@ export function SettingsModule() {
             }}>Import app data</FileButton>
           <Button className="border border-[var(--border)] px-3 py-2 hover:bg-[var(--surface2)]" onClick={async () => {
             if (!await confirm("Reset settings, chats, game history and unfinished note drafts? Saved Library notes and original documents will be kept. This cannot be undone without a backup.")) return;
-            const count = resetAppData();
-            setDataStatus(`Reset ${count} entries. Reloading...`);
-            window.setTimeout(() => window.location.reload(), 450);
+            try {
+              const count = resetAppData();
+              setDataStatus(`Reset ${count} entries. Reloading...`);
+              window.setTimeout(() => window.location.reload(), 450);
+            } catch (error) {
+              setDataStatus(error instanceof Error ? error.message : "Reset failed.");
+            }
           }}>Reset local data</Button>
         </div>
         {dataStatus && <p className="mt-3 text-xs text-[var(--accent)]" role="status">{dataStatus}</p>}

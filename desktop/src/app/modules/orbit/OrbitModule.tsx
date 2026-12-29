@@ -106,7 +106,9 @@ export function OrbitModule() {
       return;
     }
     setAudioStatus("requesting");
-    setAudioStatus(await analyzerRef.current.start());
+    const status = await analyzerRef.current.start();
+    if (!stageRef.current) return;
+    setAudioStatus(status);
     revealControls();
   }, [revealControls]);
 

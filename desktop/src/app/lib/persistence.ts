@@ -32,6 +32,7 @@ const LEGACY_KEYS: Record<string, string> = {
 };
 
 function isVoidKey(key: string): boolean {
+  if (key.startsWith("void-mind:")) return false;
   return key.startsWith("void.") || key.startsWith("void_") || key.startsWith("void-");
 }
 
@@ -91,10 +92,37 @@ export function exportAppData(): string {
   return JSON.stringify(backup, null, 2);
 }
 
+function applyStorageChanges(entries: [string, string | null][]): void {
+  const changes = entries.map(([key, value]) => ({ key, value, previous: localStorage.getItem(key) }))
+    .filter(({ value, previous }) => value !== previous);
+  const write = (key: string, value: string | null) => {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  };
+  let applied = 0;
+  try {
+    for (const { key, value } of changes) {
+      write(key, value);
+      applied++;
+    }
+  } catch {
+    // Undo in reverse so each step restores a previously valid storage size.
+    let restored = true;
+    for (let i = applied - 1; i >= 0; i--) {
+      const { key, previous } = changes[i];
+      try { write(key, previous); }
+      catch { restored = false; }
+    }
+    throw new Error(restored
+      ? "Could not update local data. Previous values were kept. Check available storage and try again."
+      : "Some local data could not be restored. Check available storage before retrying.");
+  }
+}
+
 export function importAppData(raw: string): number {
   const parsed = JSON.parse(raw) as Partial<VoidDataBackup>;
   if (
-    parsed.format !== "void-local-backup" ||
+    !parsed || parsed.format !== "void-local-backup" ||
     !parsed.data ||
     typeof parsed.data !== "object" ||
     Array.isArray(parsed.data)
@@ -105,7 +133,7 @@ export function importAppData(raw: string): number {
   if (entries.some(([key, value]) => !isVoidKey(key) || typeof value !== "string")) {
     throw new Error("The backup contains unsupported data.");
   }
-  for (const [key, value] of entries) localStorage.setItem(key, value);
+  applyStorageChanges(entries);
   initializeStorage();
   return entries.length;
 }
@@ -116,7 +144,7 @@ export function resetAppData(): number {
     const key = localStorage.key(index);
     if (key && isVoidKey(key)) keys.push(key);
   }
-  for (const key of keys) localStorage.removeItem(key);
+  applyStorageChanges(keys.map((key) => [key, null]));
   initializeStorage();
   return keys.length;
 }

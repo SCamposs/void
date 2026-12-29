@@ -88,3 +88,28 @@ test("Library explains native availability without requesting file access in bro
   await expect(page.getByRole("button", { name: "Add documents", exact: true })).toBeDisabled();
   await expect(page.getByText("Open the installed VOID app to import and search your local documents.")).toBeVisible();
 });
+
+test("Library describes a pending notes request separately from document loading", async ({ page }) => {
+  await page.addInitScript(() => {
+    const ready = new Promise<void>((resolve) => window.addEventListener("qa:notes-ready", () => resolve(), { once: true }));
+    Object.defineProperty(window, "__TAURI_INTERNALS__", { value: {
+      async invoke(command: string) {
+        if (command === "library_documents") return [];
+        if (command === "library_overview") return { roots: [], notes: [], storageBytes: 0, progress: { phase: "" } };
+        if (command === "library_notes") {
+          await ready;
+          return [];
+        }
+        throw new Error(command);
+      }
+    } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Library", exact: true }).click();
+  await page.getByRole("button", { name: /^Notes/ }).click();
+  await expect(page.getByText("Loading notes…")).toBeVisible();
+  await expect(page.getByText("Loading documents…")).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("qa:notes-ready")));
+  await expect(page.getByText("Loading notes…")).toHaveCount(0);
+  await expect(page.getByText("A place for what you learn.")).toBeVisible();
+});

@@ -57,5 +57,16 @@ fn main() {
             app_handle.state::<MindRuntimeManager>().stop_for_shutdown();
             app_handle.state::<library::LibraryManager>().cancel();
         }
+
+        // A non-interactive Windows desktop can leave the event loop waiting
+        // for a redraw after the last window is gone. Preserve explicit exit
+        // codes (including updater restarts) and let Tauri run its Exit cleanup.
+        #[cfg(windows)]
+        if matches!(event, tauri::RunEvent::ExitRequested { code: None, .. })
+            && app_handle.webview_windows().is_empty()
+        {
+            // SAFETY: this callback runs on the thread that owns the message queue.
+            unsafe { windows_sys::Win32::UI::WindowsAndMessaging::PostQuitMessage(0) };
+        }
     });
 }

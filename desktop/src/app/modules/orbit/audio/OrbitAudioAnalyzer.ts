@@ -4,6 +4,7 @@ import { SmoothedSignal } from "./SmoothedSignal";
 export type OrbitAudioStatus = "idle" | "requesting" | "listening" | "denied" | "unavailable";
 
 export class OrbitAudioAnalyzer {
+  private requestVersion = 0;
   private context: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
   private source: MediaStreamAudioSourceNode | null = null;
@@ -26,24 +27,29 @@ export class OrbitAudioAnalyzer {
       this.status = "unavailable";
       return this.status;
     }
+    const version = this.requestVersion;
     this.status = "requesting";
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
-      const context = new AudioContext();
-      const analyser = context.createAnalyser();
+      if (version !== this.requestVersion) {
+        stream.getTracks().forEach((track) => track.stop());
+        return this.status;
+      }
+      this.stream = stream;
+      this.context = new AudioContext();
+      const analyser = this.context.createAnalyser();
+      this.analyser = analyser;
       analyser.fftSize = 2048;
       analyser.smoothingTimeConstant = 0.22;
-      const source = context.createMediaStreamSource(stream);
-      source.connect(analyser);
-      this.stream = stream;
-      this.context = context;
-      this.analyser = analyser;
-      this.source = source;
+      this.source = this.context.createMediaStreamSource(stream);
+      this.source.connect(analyser);
       this.frequencyData = new Uint8Array(analyser.frequencyBinCount);
       this.status = "listening";
     } catch (error) {
+      if (version !== this.requestVersion) return this.status;
+      this.stop();
       this.status = error instanceof DOMException && error.name === "NotAllowedError" ? "denied" : "unavailable";
     }
     return this.status;
@@ -78,6 +84,7 @@ export class OrbitAudioAnalyzer {
   }
 
   stop() {
+    this.requestVersion++;
     this.stream?.getTracks().forEach((track) => track.stop());
     this.source?.disconnect();
     this.analyser?.disconnect();
