@@ -1,0 +1,61 @@
+name: RPM validation
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feat/**', 'fix/**']
+    paths:
+      - .github/workflows/rpm.yml
+      - .github/scripts/*rpm*
+      - .github/rpm/**
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Build RPM
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable action
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: desktop/src-tauri
+      - run: npm ci
+        working-directory: desktop
+      - name: Install platform dependencies
+        run: sudo apt-get -o Acquire::Retries=3 update && sudo apt-get install --yes libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev patchelf rpm
+      - name: Build unsigned Linux packages
+        working-directory: desktop
+        run: npm run tauri -- build --no-bundle
+      - name: Bundle and verify RPM
+        run: bash .github/scripts/package-rpm.sh unsigned
+      - name: Test installation and removal on Fedora 44
+        run: |
+          docker run --rm -i -v "$PWD/unsigned:/packages:ro" \
+            registry.fedoraproject.org/fedora@sha256:ec3e1c1d904bd7493182ad0467cc017c1108a4c97f254c3cd8a88eeff9526057 \
+            bash -seu <<'FEDORA'
+          dnf -y install /packages/VOID-Linux-x64.rpm desktop-file-utils
+          rpm -V void
+          binary=/usr/bin/void-desktop
+          test -x "$binary"
+          grep -aq '__TAURI_BUNDLE_TYPE_VAR_RPM' "$binary"
+          ldd "$binary" > /tmp/libraries
+          if grep 'not found' /tmp/libraries; then exit 1; fi
+          desktop-file-validate "/usr/share/applications/VOID.desktop"
+          dnf -y remove void
+          test ! -e "$binary"
+          FEDORA
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rpm
+          path: unsigned/*.rpm
+          if-no-files-found: error
+          retention-days: 7

@@ -22,14 +22,14 @@ developer machine.
 The `Desktop release` workflow validates that the existing annotated tag belongs to
 `main`, then builds that exact source commit on Windows and Linux without signing
 credentials. A fresh runner in the protected `release-signing` environment signs
-the three packages using an independently locked tool. Approve that environment
+the four packages using an independently locked tool. Approve that environment
 only after reviewing the source, workflow and unsigned build results.
 
 A separate job without the signing key publishes verified assets and opens a PR
 changing only `updater/latest.json`. Review and merge that PR after `Security checks`
 passes (approve the bot-created workflow run if GitHub requests it). Merging the
 feed PR completes update delivery; publishing the release alone does not. The
-installed `main` feed URL and four platform routes remain unchanged. Existing
+installed `main` feed URL and previous routes remain unchanged. Existing
 published assets cannot be replaced, and the feed cannot move backwards.
 
 Manual dispatch must run from `main` with an existing tag. `verify_only` defaults
@@ -49,6 +49,9 @@ Each release contains:
 - `VOID-Windows-x64-setup.exe`
 - `VOID-Windows-x64-setup.exe.sig`
 - `VOID-Windows-x64-setup.exe.sha256`
+- `VOID-Linux-x64.rpm`
+- `VOID-Linux-x64.rpm.sig`
+- `VOID-Linux-x64.rpm.sha256`
 - `VOID-Linux-x64.deb`
 - `VOID-Linux-x64.deb.sha256`
 - `VOID-Linux-x64.deb.sig`
@@ -61,9 +64,9 @@ The stable filenames keep links and automation predictable. The same files are
 retained as workflow artifacts for diagnostics for seven days. Use synthetic QA data;
 never upload account profiles, credentials or production conversations.
 
-The Linux feed has explicit `linux-x86_64-deb` and `linux-x86_64-appimage`
+The Linux feed has explicit `linux-x86_64-rpm`, `linux-x86_64-deb` and `linux-x86_64-appimage`
 entries so the updater selects the installed package format. The generic Linux
-entry remains an AppImage fallback for compatibility. DEB installation uses the
+entry remains an AppImage fallback for compatibility. RPM or DEB installation uses the
 system package manager and may request administrator authorization.
 
 ## Updater signing
@@ -104,6 +107,7 @@ Get-Content .\VOID-Windows-x64-setup.exe.sha256
 SHA256 verification (Linux):
 
 ```sh
+sha256sum --check VOID-Linux-x64.rpm.sha256
 sha256sum --check VOID-Linux-x64.deb.sha256
 sha256sum --check VOID-Linux-x64.AppImage.sha256
 ```
@@ -151,6 +155,23 @@ must not be committed.
 - **Rust or native build errors occur locally:** install the stable Rust
   toolchain plus the platform dependencies listed in the Tauri prerequisites.
   The hosted runners install or provide the required system toolchains.
+
+## Fedora and Nobara RPM
+
+The Linux job reuses the release binary and bundles it with the CLI pinned in
+`.github/rpm`. This handles prerelease ordering (for example, `1.0.0~alpha`
+precedes `1.0.0`) without changing the app version or the other bundlers.
+The protected signer produces `VOID-Linux-x64.rpm.sig` for Tauri and
+a SHA-256 receipt. DNF installs a local file. There is no embedded OpenPGP
+signature or configured package repository.
+
+To reproduce on Linux with Node, Rust, the desktop dependencies and `rpm`
+installed, run from the repository root after `npm ci` in `desktop`.
+
+```sh
+(cd desktop && npm run tauri -- build --no-bundle)
+bash .github/scripts/package-rpm.sh unsigned
+```
 
 ## Linux AppImage compatibility
 

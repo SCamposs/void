@@ -29,7 +29,12 @@ try {
     L.run("gh", ["release", "create", metadata.tag, ...flags, "--verify-tag", "--draft", "--title",
       L.policy.name + " " + metadata.tag, "--notes-file", bodyFile,
       ...(require("../signing/node_modules/semver").prerelease(metadata.tag.slice(1)) ? ["--prerelease"] : [])]);
-    release = api(repo + "/releases?per_page=100").find(r => r.tag_name === metadata.tag);
+    // The list can briefly lag behind draft creation. Retry only the read.
+    for (const delay of [0, 1000, 2000, 4000, 8000]) {
+      if (delay) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay);
+      release = api(repo + "/releases?per_page=100").find(r => r.tag_name === metadata.tag);
+      if (release) break;
+    }
   }
   L.ensure(release, "Release creation failed");
   const names = fs.readdirSync(directory);
@@ -68,7 +73,7 @@ try {
   const prBody = path.join(stage, "feed-pr.md");
   fs.writeFileSync(prBody, "Updates only the installed updater feed to " + metadata.tag +
     ". Packages are published, signatures and asset digests verified. Source commit: " + metadata.sourceSha +
-    ".\n\nReview the four package URLs/signatures, approve the workflow runs if GitHub requests it, and merge after Security checks passes. Merging completes update delivery; publication alone does not update installed apps.\n");
+    ".\n\nReview the five updater routes and signatures, approve the workflow runs if GitHub requests it, and merge after Security checks passes. Merging completes update delivery; publication alone does not update installed apps.\n");
   if (!pulls.length) console.log(L.run("gh", ["pr", "create", ...flags, "--base", "main", "--head", branch,
     "--title", "chore(release): deliver " + metadata.tag + " updates", "--body-file", prBody]));
   else console.log("Feed review PR: " + pulls[0].url);
