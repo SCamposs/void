@@ -17,7 +17,8 @@ $assets = (Resolve-Path -LiteralPath $AssetDirectory).Path
 $windowsSignature = (Get-Content -Raw -LiteralPath (Join-Path $assets "VOID-Windows-x64-setup.exe.sig")).Trim()
 $linuxSignature = (Get-Content -Raw -LiteralPath (Join-Path $assets "VOID-Linux-x64.AppImage.sig")).Trim()
 $debSignature = (Get-Content -Raw -LiteralPath (Join-Path $assets "VOID-Linux-x64.deb.sig")).Trim()
-if (-not $windowsSignature -or -not $linuxSignature -or -not $debSignature) {
+$rpmSignature = (Get-Content -Raw -LiteralPath (Join-Path $assets "VOID-Linux-x64.rpm.sig")).Trim()
+if (-not $windowsSignature -or -not $linuxSignature -or -not $debSignature -or -not $rpmSignature) {
   throw "Updater signature files cannot be empty."
 }
 
@@ -42,6 +43,10 @@ $manifest = [ordered]@{
     "linux-x86_64-deb" = [ordered]@{
       signature = $debSignature
       url = "$baseUrl/VOID-Linux-x64.deb"
+    }
+    "linux-x86_64-rpm" = [ordered]@{
+      signature = $rpmSignature
+      url = "$baseUrl/VOID-Linux-x64.rpm"
     }
   }
 }

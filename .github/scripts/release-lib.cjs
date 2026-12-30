@@ -19,7 +19,7 @@ function validateTag(tag) {
   return tag;
 }
 function packageNames(p = policy) {
-  return [p.prefix + "-Windows-x64-setup.exe", p.prefix + "-Linux-x64.deb", p.prefix + "-Linux-x64.AppImage"];
+  return [p.prefix + "-Windows-x64-setup.exe", p.prefix + "-Linux-x64.deb", p.prefix + "-Linux-x64.AppImage", p.prefix + "-Linux-x64.rpm"];
 }
 function makeMetadata(tag, config, pkg, sourceSha, notes, p = policy) {
   validateTag(tag);
@@ -68,10 +68,14 @@ function manifest(metadata, signatures, p = policy) {
   checkMetadata(metadata, p);
   const names = packageNames(p);
   const base = "https://github.com/" + p.repository + "/releases/download/" + metadata.tag + "/";
-  const route = name => ({ signature: signatures[name], url: base + name });
+  const route = name => {
+    ensure(typeof signatures[name] === "string" && signatures[name].trim(), "Missing signature for " + name);
+    return { signature: signatures[name], url: base + name };
+  };
   return { version: metadata.version, notes: "See the GitHub release notes for " + metadata.tag + ".", pub_date: new Date().toISOString(), platforms: {
     "windows-x86_64": route(names[0]), "linux-x86_64": route(names[2]),
-    "linux-x86_64-appimage": route(names[2]), "linux-x86_64-deb": route(names[1])
+    "linux-x86_64-appimage": route(names[2]), "linux-x86_64-deb": route(names[1]),
+    "linux-x86_64-rpm": route(names[3])
   } };
 }
 function verifyManifest(feed, metadata, signatures, p = policy) {

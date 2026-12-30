@@ -50,7 +50,7 @@ try {
     delete process.env.TAURI_SIGNING_PRIVATE_KEY;
     fs.writeFileSync(path.join(args[2], "latest.json"), JSON.stringify(L.manifest(metadata, signatures), null, 2) + "\n");
     L.verifySigned(args[2], metadata);
-    console.log("Verified signatures, checksums and package routes for all three artifacts.");
+    console.log("Verified signatures, checksums and package routes for all four artifacts.");
   } else if (mode === "verify") {
     L.verifySigned(args[1], JSON.parse(fs.readFileSync(args[0], "utf8")));
     console.log("Signed release verification passed.");

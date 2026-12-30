@@ -22,6 +22,16 @@ test("Linux finalizes the selected AppImage before staging it for the signer", (
   assert.ok(build >= 0 && finalize > build && stage > finalize);
 });
 
+test("release stages the checked RPM before uploading unsigned Linux packages", () => {
+  const { linux, windows } = G.parse(release).jobs;
+  const stage = linux.steps.findIndex(step => step.run?.includes("bash packaging-tools/.github/scripts/package-rpm.sh unsigned"));
+  const upload = linux.steps.findIndex(step => step.with?.name === "unsigned-linux");
+  assert.ok(stage >= 0 && stage < upload);
+  assert.equal(linux.steps[upload].with.path, "unsigned/*");
+  assert.ok(linux.steps.some(step => step.with?.["sparse-checkout"]?.includes(".github/rpm")));
+  assert.ok(!JSON.stringify(windows).includes("rpm"));
+});
+
 test("rejects broad key scope, unpinned actions and malicious signer commands", () => {
   for (const bad of [
     release.replace("    environment: release-signing", "    environment: release-signing\n    env:\n      LEAK: $" + "{{ secrets.TAURI_SIGNING_PRIVATE_KEY }}"),
@@ -128,10 +138,28 @@ test("package routing cannot change origin, signature or the installed format", 
   const cfg = JSON.parse(fs.readFileSync(path.join(root, L.policy.desktop, "src-tauri/tauri.conf.json"), "utf8"));
   const pkg = JSON.parse(fs.readFileSync(path.join(root, L.policy.desktop, "package.json"), "utf8"));
   const meta = L.makeMetadata("v" + pkg.version, cfg, pkg, "a".repeat(40), "Notes");
-  const signatures = Object.fromEntries(L.packageNames().map(n => [n, "fixture"]));
+  const signatures = Object.fromEntries(L.packageNames().map(n => [n, "signed:" + n]));
   const feed = L.manifest(meta, signatures);
   L.verifyManifest(feed, meta, signatures);
+  const incomplete = { ...signatures };
+  delete incomplete[L.policy.prefix + "-Linux-x64.rpm"];
+  assert.throws(() => L.manifest(meta, incomplete), /Missing signature/);
+  const routes = {
+    "windows-x86_64": "-Windows-x64-setup.exe",
+    "linux-x86_64": "-Linux-x64.AppImage",
+    "linux-x86_64-appimage": "-Linux-x64.AppImage",
+    "linux-x86_64-deb": "-Linux-x64.deb",
+    "linux-x86_64-rpm": "-Linux-x64.rpm"
+  };
+  assert.equal(Object.keys(feed.platforms).length, 5);
+  for (const [platform, suffix] of Object.entries(routes)) {
+    const name = L.policy.prefix + suffix;
+    assert.equal(feed.platforms[platform].url.split("/").pop(), name);
+    assert.equal(feed.platforms[platform].signature, "signed:" + name);
+  }
   for (const mutate of [
+    f => { delete f.platforms["linux-x86_64-rpm"]; },
+    f => { f.platforms["linux-x86_64-rpm"] = f.platforms["linux-x86_64-deb"]; },
     f => { f.platforms["linux-x86_64-deb"].url = f.platforms["linux-x86_64-appimage"].url; },
     f => { f.platforms["windows-x86_64"].url = "https://example.invalid/package"; },
     f => { f.platforms["windows-x86_64"].signature = "changed"; }
@@ -180,16 +208,25 @@ test("publisher preserves existing assets and proposes only a reviewed feed chan
     const cfg = JSON.parse(fs.readFileSync(path.join(root, L.policy.desktop, "src-tauri/tauri.conf.json"), "utf8"));
     const pkg = JSON.parse(fs.readFileSync(path.join(root, L.policy.desktop, "package.json"), "utf8"));
     const meta = L.makeMetadata("v" + pkg.version, cfg, pkg, "a".repeat(40), "Fixture notes");
-    const feed = L.manifest(meta, Object.fromEntries(L.packageNames().map(n => [n, "fixture"])));
+    const feed = L.manifest(meta, Object.fromEntries(L.packageNames().map(n => [n, "signed:" + n])));
     fs.writeFileSync(path.join(dir, "latest.json"), JSON.stringify(feed));
     for (const n of L.packageNames()) for (const suffix of ["", ".sig", ".sha256"]) fs.writeFileSync(path.join(dir, n + suffix), "fixture");
     const assets = fs.readdirSync(dir).map(name => ({ name, digest: "sha256:" + L.sha256(fs.readFileSync(path.join(dir, name))) }));
     const repo = "repos/" + L.policy.repository;
     process.env.GITHUB_REPOSITORY = L.policy.repository;
-    const simulate = ({ wrongDigest = false, unrelated = false, exact = false } = {}) => {
+    const simulate = ({ wrongDigest = false, unrelated = false, exact = false, fresh = false } = {}) => {
       const calls = [];
+      let listed = 0;
       const stub = { ...L, verifySigned: () => {}, run: (command, args, options) => {
         assert.equal(command, "gh"); calls.push(args);
+        if (fresh && args[0] === "release") {
+          if (args[1] === "create") assert.ok(args.includes("--draft"));
+          else if (args[1] === "upload") {
+            assert.equal(assets.length, 13);
+            for (const asset of assets) assert.ok(args.includes(path.join(dir, asset.name)));
+          } else assert.equal(args[1], "edit");
+          return "";
+        }
         if (args[0] === "pr") return args[1] === "list" ? "[]" : "https://example.invalid/feed-pr";
         assert.equal(args[0], "api", "No release edit/upload for already published assets");
         const endpoint = args[1];
@@ -197,6 +234,9 @@ test("publisher preserves existing assets and proposes only a reviewed feed chan
         if (endpoint.startsWith(repo + "/contents/updater/latest.json?")) response = { sha: "blob", content: Buffer.from(JSON.stringify(exact ? feed : { version: "0.1.0", platforms: {} })).toString("base64") };
         else if (endpoint === repo + "/git/ref/tags/" + meta.tag) response = { object: { type: "tag", sha: "tag-id" } };
         else if (endpoint === repo + "/git/tags/tag-id") response = { object: { type: "commit", sha: meta.sourceSha } };
+        else if (fresh && endpoint.startsWith(repo + "/releases?")) {
+          response = ++listed <= 2 ? [] : [{ id: 1, tag_name: meta.tag, draft: true, assets: [] }];
+        } else if (fresh && endpoint === repo + "/releases/1") response = { id: 1, draft: true, assets };
         else if (endpoint.startsWith(repo + "/releases")) response = endpoint.includes("?") ? [{ id: 1, tag_name: meta.tag, draft: false, assets: wrongDigest ? assets.map(a => ({ ...a, digest: "sha256:wrong" })) : assets }] : { id: 1, assets };
         else if (endpoint === repo + "/git/ref/heads/main") response = { object: { sha: "main-id" } };
         else if (endpoint.includes("/git/matching-refs/")) response = [];
@@ -216,6 +256,8 @@ test("publisher preserves existing assets and proposes only a reviewed feed chan
       publish(meta, dir, stub);
       return calls;
     };
+    const freshCalls = simulate({ fresh: true });
+    assert.deepEqual(freshCalls.filter(a => a[0] === "release").map(a => a[1]), ["create", "upload", "edit"]);
     const calls = simulate();
     assert.ok(calls.some(a => a[0] === "pr" && a[1] === "create"));
     assert.ok(!simulate({ exact: true }).some(a => a[0] === "pr"));

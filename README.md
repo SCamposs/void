@@ -34,7 +34,7 @@ These are **roadmap intentions, not current feature claims or release commitment
 ## Download and install
 
 - [Download VOID for Windows](https://github.com/SCamposs/void/releases) (`.exe`)
-- [Download VOID for Linux](https://github.com/SCamposs/void/releases) (`.deb` or `.AppImage`)
+- [Download VOID for Linux](https://github.com/SCamposs/void/releases) (`.rpm`, `.deb` or `.AppImage`, depending on the release)
 
 > **Alpha software:** Windows builds are currently unsigned. Windows may show
 > a SmartScreen warning. Verify the adjacent SHA256 checksum before installing,
@@ -44,6 +44,19 @@ These are **roadmap intentions, not current feature claims or release commitment
 
 Download the package and its adjacent `.sha256` file from the
 [GitHub Releases page](https://github.com/SCamposs/void/releases).
+
+**Fedora and Nobara (x86_64)**
+
+Choose a [release](https://github.com/SCamposs/void/releases) that lists
+`VOID-Linux-x64.rpm`. Download it and `VOID-Linux-x64.rpm.sha256`
+into the same folder. Open a terminal in that folder and run the following.
+
+```sh
+sha256sum --check VOID-Linux-x64.rpm.sha256 && sudo dnf install ./VOID-Linux-x64.rpm
+```
+
+Launch **VOID** from the applications menu. For releases without an RPM, use
+the AppImage. The `.deb` download is for Debian and Ubuntu.
 
 On Debian, Ubuntu, and derivatives, verify and install the `.deb` package:
 
@@ -84,9 +97,9 @@ Tauri (Windows MSVC/SDK build tools or Linux WebKitGTK development libraries).
 ## Releases
 
 Pushing a version tag such as `v0.1.4-alpha` validates the desktop app, builds
-the Windows NSIS installer and Linux DEB/AppImage packages, creates a GitHub
+the Windows NSIS installer and Linux DEB, RPM and AppImage packages, creates a GitHub
 Release, uploads every package plus its SHA256 checksum and updater signature,
-then refreshes the static updater feed. See [RELEASES.md](RELEASES.md) for the release procedure and
+then proposes a reviewed update to the static updater feed. See [RELEASES.md](RELEASES.md) for the release procedure and
 troubleshooting.
 
 ## Legacy Python/Textual reference
