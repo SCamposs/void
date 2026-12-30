@@ -37,6 +37,22 @@ jobs:
         run: npm run tauri -- build --no-bundle
       - name: Bundle and verify RPM
         run: bash .github/scripts/package-rpm.sh unsigned
+      - name: Test installation and removal on Fedora 44
+        run: |
+          docker run --rm -i -v "$PWD/unsigned:/packages:ro" \
+            registry.fedoraproject.org/fedora@sha256:ec3e1c1d904bd7493182ad0467cc017c1108a4c97f254c3cd8a88eeff9526057 \
+            bash -seu <<'FEDORA'
+          dnf -y install /packages/VOID-Linux-x64.rpm desktop-file-utils
+          rpm -V void
+          binary=/usr/bin/void-desktop
+          test -x "$binary"
+          grep -aq '__TAURI_BUNDLE_TYPE_VAR_RPM' "$binary"
+          ldd "$binary" > /tmp/libraries
+          if grep 'not found' /tmp/libraries; then exit 1; fi
+          desktop-file-validate "/usr/share/applications/VOID.desktop"
+          dnf -y remove void
+          test ! -e "$binary"
+          FEDORA
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: rpm
