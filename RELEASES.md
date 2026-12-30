@@ -151,3 +151,31 @@ must not be committed.
 - **Rust or native build errors occur locally:** install the stable Rust
   toolchain plus the platform dependencies listed in the Tauri prerequisites.
   The hosted runners install or provide the required system toolchains.
+
+## Linux AppImage compatibility
+
+On Nobara with Mesa 26.2.6 and Wayland 1.26, the bundled Wayland client
+prevented the host EGL driver from loading. The original v0.8.0-alpha image showed
+a black window and logged `EGL_BAD_PARAMETER`. The same application rendered
+in a virtual KWin session with XWayland and in Xvfb after repacking.
+
+The Linux job finalizes the **unsigned** Type 2 AppImage before staging it
+for signing. The script extracts the image, removes private copies of the
+Wayland client, cursor, EGL bridge and server libraries, and keeps the original
+runtime. It opens the rebuilt image again and compares the launcher and
+application bytes before replacing the input atomically. A new bundled
+Wayland implementation, EGL, GLX, GLdispatch or GBM library requires review.
+
+For a local packaging check, install `squashfs-tools` and run from the repository
+root on a disposable unsigned build with updater artifacts disabled. The
+script executes the AppImage runtime, so use a trusted local build only.
+
+```sh
+python3 .github/scripts/test_appimage.py
+python3 .github/scripts/finalize-appimage.py desktop/src-tauri/target/release/bundle/appimage/*.AppImage void-desktop
+```
+
+Check the rendered window on a recent Mesa host without library overrides.
+A successful process exit alone can hide a failed WebKit subprocess.
+Never repack an already published asset for distribution. Deliver the change
+with a new version, signatures and SHA-256 checksums.

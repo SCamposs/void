@@ -38,3 +38,4 @@ jobs:
         run: |
           node .github/scripts/check-security.cjs
           node --test .github/scripts/release-security.test.cjs
+          python3 .github/scripts/test_appimage.py
