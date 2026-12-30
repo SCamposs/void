@@ -1,23 +1,27 @@
 {
-  "version": "0.8.1-alpha",
-  "notes": "See the GitHub release notes for v0.8.1-alpha.",
-  "pub_date": "2026-12-30T02:50:06.137Z",
+  "version": "0.8.2-alpha",
+  "notes": "See the GitHub release notes for v0.8.2-alpha.",
+  "pub_date": "2026-12-30T04:09:47.942Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUzI0UytrRXNzb2Jtb3R6WXlSYkUrVkZLdXNvRndGWnA5RTcwczBObkhpQkwyRUVpVWdWd1lMUHlyUFBERFhvRjZiZEZCS1Z0czRUenVYSUd1NERaTUVZcnhEWitpZkFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTk5MDA1CWZpbGU6Vk9JRC1XaW5kb3dzLXg2NC1zZXR1cC5leGUKem9pL3pkUmxFN3d0WTArTEUrWXYrQjh2Y1BIN0ZNUjBkc3ZMWEJkbFpwVDFlaWNDYW9hT0FHajAxSE4wRW1Ud0FRUjE1bjFKYUE3YWlVeXZTN2NmQ3c9PQo=",
-      "url": "https://github.com/SCamposs/void/releases/download/v0.8.1-alpha/VOID-Windows-x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUzI0UytrRXNzb2RpQm1WbGt2d2JjUFlobVoxakxOY2tSTTRrZVFBRWd0aEdsZVNIeEFDSkFkTWRuWS9Nb05UZ2JMakhieWlYZjBvK1JGTWxDaWtuaFk2QlhUeENkenc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjAzNzg2CWZpbGU6Vk9JRC1XaW5kb3dzLXg2NC1zZXR1cC5leGUKbTVEWDlLOENUV2JYWk5NRDRJaTV1MTdNZ1hMUHlMRmdrSThVamlmVjBuYmVIVzNrcmNGSFp4U1MxRndtQkJBQnJta3E2aUZ2elFnL1NhNmJLTUZLRGc9PQo=",
+      "url": "https://github.com/SCamposs/void/releases/download/v0.8.2-alpha/VOID-Windows-x64-setup.exe"
     },
     "linux-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUzI0UytrRXNzb1JxRTdLcC94ZVFQVTRhK0g1ZFFYTHNhbE9TdzFLaGV4VFY5NzduL2NXaEZnd3JlcmRJejM5SUlDS2hRQmFTcVJZdWVxQXZnMmFVMVFGVENBZDhiaHdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTk5MDA1CWZpbGU6Vk9JRC1MaW51eC14NjQuQXBwSW1hZ2UKYk9VeEtVSGtwVGR4ckJRbnBPZFJveWxnTG5wcUhPWkpQZ1NPaTlWQUR2RjhCOWk4V3hRZXlGdlZnZmxZVFpzOTRLRExrVDNQTWxkRkVoMFpmdGw1Qnc9PQo=",
-      "url": "https://github.com/SCamposs/void/releases/download/v0.8.1-alpha/VOID-Linux-x64.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUzI0UytrRXNzb2VsNnQ1V3UyL085RTkvOUlNanhOcmZMUkxQNmswUnpTWVc3a2d3Z1hpNnVsWUt0Wm5FZVBWUXhkd2YyZTJsR2RYTGxvWi9XVUtKMTR0N0t6c21CbGdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjAzNzg3CWZpbGU6Vk9JRC1MaW51eC14NjQuQXBwSW1hZ2UKUDBiTkkwWVNSK1pwTDUreE4wSi9kZnl4dkNrditEZk5QUjl1RDRtR1dIc1k0dzMxeXlhWXgwZzc4NWhzTTlDeTJ6b3EyTTU5bW14S1pmVlNwcHg3Q2c9PQo=",
+      "url": "https://github.com/SCamposs/void/releases/download/v0.8.2-alpha/VOID-Linux-x64.AppImage"
     },
     "linux-x86_64-appimage": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUzI0UytrRXNzb1JxRTdLcC94ZVFQVTRhK0g1ZFFYTHNhbE9TdzFLaGV4VFY5NzduL2NXaEZnd3JlcmRJejM5SUlDS2hRQmFTcVJZdWVxQXZnMmFVMVFGVENBZDhiaHdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTk5MDA1CWZpbGU6Vk9JRC1MaW51eC14NjQuQXBwSW1hZ2UKYk9VeEtVSGtwVGR4ckJRbnBPZFJveWxnTG5wcUhPWkpQZ1NPaTlWQUR2RjhCOWk4V3hRZXlGdlZnZmxZVFpzOTRLRExrVDNQTWxkRkVoMFpmdGw1Qnc9PQo=",
-      "url": "https://github.com/SCamposs/void/releases/download/v0.8.1-alpha/VOID-Linux-x64.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUzI0UytrRXNzb2VsNnQ1V3UyL085RTkvOUlNanhOcmZMUkxQNmswUnpTWVc3a2d3Z1hpNnVsWUt0Wm5FZVBWUXhkd2YyZTJsR2RYTGxvWi9XVUtKMTR0N0t6c21CbGdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjAzNzg3CWZpbGU6Vk9JRC1MaW51eC14NjQuQXBwSW1hZ2UKUDBiTkkwWVNSK1pwTDUreE4wSi9kZnl4dkNrditEZk5QUjl1RDRtR1dIc1k0dzMxeXlhWXgwZzc4NWhzTTlDeTJ6b3EyTTU5bW14S1pmVlNwcHg3Q2c9PQo=",
+      "url": "https://github.com/SCamposs/void/releases/download/v0.8.2-alpha/VOID-Linux-x64.AppImage"
     },
     "linux-x86_64-deb": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUzI0UytrRXNzb1V6bGdMWm5uSnJmaU5LMFh1ZEhoSXZVeHh6VjFRYnNLaGpzdEN5V1BmSlpUc1o1ZEJvYXQvbmNIY2ZOYXB1aUFXKzVwbG1VOXQvWkl4eXFsNWZZVUFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTk5MDA1CWZpbGU6Vk9JRC1MaW51eC14NjQuZGViCktZbHdiZ1NhSU5QWnpIQ3I1aTh2Y3V3Zkk5L28xTS9VQ2E0OVZDQkFDVHdCYVFpMnRhT0JFK0dJNWphc3JQYXZ5Y25OTHdkQXk5Ny95UDBLS3NUNUJ3PT0K",
-      "url": "https://github.com/SCamposs/void/releases/download/v0.8.1-alpha/VOID-Linux-x64.deb"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUzI0UytrRXNzb1NsclIwY1BnbSthWlV3SnlqbTZ3dURBUFlnRnI0akpwRXNYMm1pb0xtZk0zeVE2anVnKzJSbDFkd2FsdkJnSVFnZUI0L2lOcmNWcE15cTBCY1NDVEFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjAzNzg2CWZpbGU6Vk9JRC1MaW51eC14NjQuZGViCmhRY3ZRbE4wQWtheUNNVE4wZ0dZVlNKWkladWdjVzBzeWQ5Y1dwd0dmQXFSU2VOOWhackhlWXJzdkxvTHNCYWU3QjlGOTMvTFZHZ3NJYkhXVUpXK0FRPT0K",
+      "url": "https://github.com/SCamposs/void/releases/download/v0.8.2-alpha/VOID-Linux-x64.deb"
+    },
+    "linux-x86_64-rpm": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUzI0UytrRXNzb1pNSm1GNFQxMVNIZXdjbGRkcXk2NCtmOTA3Y3I4ajczei9qRno5TEZjRUgvL2Y2YlNnTE50cWpGK0FtdzU5dTE3VlBMbTc1eFMvMkRpRWtRS2tlRHdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjAzNzg3CWZpbGU6Vk9JRC1MaW51eC14NjQucnBtCi9ITmxWK3lyZGJqVzJ0aHJpeG1uK0xESFBBNmNCMUZ5TmgyMzUyVFI1Z1U0Q2dzeXZLWDJ2aVZXUmtyM3hiaUgrc3ViOGlGQXBMQzl5NFlFMFoyb0NRPT0K",
+      "url": "https://github.com/SCamposs/void/releases/download/v0.8.2-alpha/VOID-Linux-x64.rpm"
     }
   }
 }
